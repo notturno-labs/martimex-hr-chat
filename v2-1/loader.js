@@ -12,7 +12,7 @@
    Loader module i fontove uzima iz mape u kojoj je i sam (v2-1/), a ne
    iz korijena repozitorija. Zato promjene u korijenu (razvoj 2. dijela,
    isprobavanja) ne mijenjaju stranice koje učitavaju ovaj loader.
-   Mapa se mijenja samo namjerno – vidi README.md u ovoj mapi.
+   Mapa se mijenja samo namjerno – vidi README.md u korijenu repozitorija.
 
    Na stranicu se dodaje samo ovaj jedan redak (najbolje odmah iznad
    </body>; tako je i na probnoj stranici proba-1-dio.html):
