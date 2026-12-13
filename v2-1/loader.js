@@ -1,9 +1,10 @@
-// Ukratko: Loader mape v2-1 – jedan redak na stranici učita Marti chat 2.0, 1. dio (kartice artikala, izgled chata i gumba)
+// Ukratko: Loader mape v2-1 – jedan redak na stranici učita Marti chat 2.0, 1. dio (kartice artikala, provjera narudžbe, izgled chata i gumba)
 /* ============================================================
    MARTI CHAT 2.0, 1. DIO – v2-1/loader.js
 
    Mapa v2-1/ je zaokružen paket 1. dijela verzije 2.0 Marti chata:
      - nove kartice artikala
+     - forma za provjeru narudžbe i kartica sa statusom narudžbe
      - novi izgled chata
      - novi izgled gumba koji otvara chat
    2. dio (gumbi "Pitaj Marti" na stranici artikla i na stranici
@@ -12,7 +13,7 @@
    Loader module i fontove uzima iz mape u kojoj je i sam (v2-1/), a ne
    iz korijena repozitorija. Zato promjene u korijenu (razvoj 2. dijela,
    isprobavanja) ne mijenjaju stranice koje učitavaju ovaj loader.
-   Mapa se mijenja samo namjerno – vidi README.md u ovoj mapi.
+   Mapa se mijenja samo namjerno – vidi README.md u korijenu repozitorija.
 
    Na stranicu se dodaje samo ovaj jedan redak (najbolje odmah iznad
    </body>; tako je i na probnoj stranici proba-1-dio.html):
@@ -43,6 +44,7 @@
   // Moduli 1. dijela – jedno ime po retku; izvršavaju se ovim redom.
   // Redak koji počinje s # se preskače (tako privremeno isključiš modul).
   //   kartica-artikla.js       nove kartice artikala (i fontovi za ostale module)
+  //   provjera-narudzbe.js     forma za provjeru narudžbe i kartica sa statusom narudžbe
   //   gumb-chata.js            izgled gumba koji otvara chat
   //   cekanje-odgovora.js      perlice dok Marti piše odgovor
   //   jedan-ekran.js           izgled chata "Jedan ekran" (traka MARTI, logotipi brendova)
@@ -50,6 +52,7 @@
   // pitaj-marti.js ne ide ovdje: to je 2. dio.
   var MODULI = `
     kartica-artikla.js
+    provjera-narudzbe.js
     gumb-chata.js
     cekanje-odgovora.js
     jedan-ekran.js
