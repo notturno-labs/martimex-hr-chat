@@ -2,18 +2,19 @@
 
 # Marti – AI asistentica webshopa martimex.hr
 
-Marti je chat na martimex.hr. Kupcima pomaže odabrati parfem ili kozmetiku, pronaći proizvod u ponudi, provjeriti status narudžbe i bodove na Loyalty kartici te prijaviti reklamaciju, a odgovara i na pitanja o kupnji, dostavi i plaćanju. Razgovor vodi AI agent na platformi Voiceflow. U ovom repozitoriju je ono što se učitava na web stranici: izgled chata i gumba, kartice artikala i loader koji sve to pokreće.
+Marti je chat na martimex.hr. Kupcima pomaže odabrati parfem ili kozmetiku, pronaći proizvod u ponudi, provjeriti status narudžbe i bodove na Loyalty kartici te prijaviti reklamaciju, a odgovara i na pitanja o kupnji, dostavi i plaćanju. Razgovor vodi AI agent na platformi Voiceflow. U ovom repozitoriju je ono što se učitava na web stranici: izgled chata i gumba, kartice artikala, forma i kartica za provjeru narudžbe te loader koji sve to pokreće.
 
-**Probna stranica:** [proba-cloudflare.html](https://notturno-labs.github.io/martimex-hr-chat/proba-cloudflare.html) (chat se učitava s Cloudflarea)
+**Probna stranica:** [proba-cloudflare.html](https://notturno-labs.github.io/martimex-hr-chat/proba-cloudflare.html) (chat se učitava s Cloudflarea). Dok se nova provjera narudžbe ne spoji u Main, stranica je spojena na Voiceflow okruženje „MAIN - claude radi 10/10”.
 
 ## Paket za objavu: mapa `v2-1/`
 
-U mapi `v2-1/` je Marti chat 2.0 (1. dio): samo datoteke koje chat treba za rad. Sve su statične, bez builda i bez koda na serveru. Paket ima oko 540 KB, a preglednik uz sažimanje preuzme oko 330 KB.
+U mapi `v2-1/` je Marti chat 2.0 (1. dio): samo datoteke koje chat treba za rad. Sve su statične, bez builda i bez koda na serveru. Paket ima oko 600 KB, a preglednik uz sažimanje preuzme oko 350 KB.
 
 | Datoteka | Uloga |
 |---|---|
 | `loader.js` | jedina datoteka koju stranica učitava: učita Voiceflow widget i module iz svoje mape, pa pokrene chat |
 | `kartica-artikla.js` | kartice artikala koje Marti preporuči, u vodoravnom vrtuljku |
+| `provjera-narudzbe.js` | forma za provjeru narudžbe (broj narudžbe i e-mail) i kartica sa statusom narudžbe |
 | `gumb-chata.js` | izgled gumba koji otvara chat |
 | `jedan-ekran.js` | izgled prozora chata (zaglavlje MARTI, logotipi brendova) |
 | `cekanje-odgovora.js` | animacija dok Marti piše odgovor |
@@ -65,6 +66,15 @@ Kartice crta `kartica-artikla.js` iz Voiceflowove poruke `ext_product_card`, koj
 - **Parfemi** (playbook „Preporuka - Parfemi”): tri osobine, uvijek istim redom: miris · kada nositi · trajnost. Svaka počinje emojijem iz palete, a kartica umjesto emojija nacrta tanku crnu ikonu.
 - **Ostalo** (playbook „Preporuka - Ostalo”): osobine bez emojija; ikonu kartica bira prema riječima.
 - **Paleta** emojija i ikona je u `alati/ikone-osobina.mjs`. Novi emoji dopiše se u paletu i pokrene se alat (upute su na vrhu datoteke). Alat upiše ikone u `v2-1/kartica-artikla.js` i ispiše kraći popis koji se prepiše u playbook (odjeljak EMOJI PALETTE).
+
+## Provjera narudžbe
+
+Kad kupac želi provjeriti narudžbu (gumb „Provjeri status narudžbe” ili pitanje u razgovoru), Marti pokaže formu s dva polja: broj narudžbe i e-mail adresa. Za ispravne podatke stiže kartica sa statusom narudžbe, u istom izgledu kao kartice artikala. Oboje crta `provjera-narudzbe.js` iz dviju Voiceflowovih poruka:
+
+- `ext_order_form` (Voiceflow funkcija „Forma narudžbe”): forma. Može stići s već upisanim brojem ili e-mailom i s napomenom na vrhu, npr. kad narudžba nije pronađena. Forma provjeri oba polja i za česte tipfelere u domeni ponudi ispravak („Jeste li mislili …@gmail.com?”). Gumb „Provjeri status” u kupčevo ime pošalje Marti poruku „Broj narudžbe: 58126, e-mail: ime.prezime@gmail.com” i sklopi formu.
+- `ext_order_status` (Voiceflow funkcija „Provjera narudžbe”, koja pita webshop za status): kartica s nazivom statusa, trakom napretka (Zaprimljena · U obradi · Predana kuriru), datumom narudžbe, naručenim artiklima i objašnjenjem statusa.
+
+Tekstovi napomena i objašnjenja statusa su u Voiceflow funkcijama, pa se mijenjaju u Voiceflowu, bez promjene modula. Tekstovi forme i kartice (oznake, greške, nazivi koraka) su na vrhu `provjera-narudzbe.js`, u `MX_POSTAVKE`. Oblik poruke iz forme prepoznaje playbook „Status narudžbe”, pa se mijenja samo zajedno s njim.
 
 ## Ostatak repozitorija
 

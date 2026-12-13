@@ -6,7 +6,7 @@ Marti chat je AI asistentica webshopa martimex.hr. Repozitorij se objavljuje pre
 
 ## Mapa `v2-1/` – chat 2.0, 1. dio (ide na martimex.hr)
 
-- Zaokružen paket koji učitavaju martimex.hr i probne stranice `proba-cloudflare.html` i `proba-1-dio.html`: `loader.js`, pet modula i `fonts/`. Loader module uzima iz svoje mape, ne iz korijena.
+- Zaokružen paket koji učitavaju martimex.hr i probne stranice `proba-cloudflare.html` i `proba-1-dio.html`: `loader.js`, šest modula i `fonts/`. Loader module uzima iz svoje mape, ne iz korijena.
 - U `v2-1/` je samo ono što chat treba za rad: sve iz te mape objavljuje se na Cloudflareu. Opisi, bilješke i probne stranice ne idu u nju; opis paketa je u `README.md` u korijenu.
 - **Ne mijenjaj ništa u `v2-1/` osim kad korisnik izričito traži promjenu, objavu ili hitni popravak 1. dijela.** Razvoj i isprobavanja idu u korijen.
 - Kad se u `v2-1/` popravlja greška koja postoji i u istom modulu u korijenu, popravi je na oba mjesta.
@@ -17,7 +17,7 @@ Marti chat je AI asistentica webshopa martimex.hr. Repozitorij se objavljuje pre
 
 - Moduli u korijenu su radne verzije; na njima se radi 2. dio (`pitaj-marti.js`, gumb „Pitaj Marti” na stranici artikla i na stranici Kontakt).
 - `proba.html` (s `martimex-stil.css` i `loader.js`) je probna kopija webshopa za 2. dio, spojena na Voiceflow projekt „V2 - Martimex - Live”.
-- `proba-cloudflare.html` je probna stranica 1. dijela: chat (mapa `v2-1/`) učitava s Cloudflarea. Na njoj korisnik testira, pa je ne mijenjaj i ne briši bez dogovora.
+- `proba-cloudflare.html` je probna stranica 1. dijela: chat (mapa `v2-1/`) učitava s Cloudflarea. Na njoj korisnik testira, pa je ne mijenjaj i ne briši bez dogovora. Dok se Voiceflow okruženje „MAIN - claude radi 10/10” (`main-claude-radi-1010`) ne spoji u Main, stranica se preko `window.MartimexVoiceflow` spaja na njegovu objavljenu verziju; nakon spajanja taj se blok briše.
 - `proba-1-dio.html` je ista probna stranica, ali `v2-1/loader.js` učitava s GitHub Pagesa.
 
 ## Navike
