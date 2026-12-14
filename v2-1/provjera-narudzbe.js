@@ -1,7 +1,7 @@
 // Ukratko: Forma za provjeru narudžbe i kartica sa statusom narudžbe
 (function () {
   // ═════════════════════════════════════════════════════════════════════
-  //  MARTIMEX — provjera narudžbe u Marti chatu (v1)
+  //  MARTIMEX — provjera narudžbe u Marti chatu (v2)
   //
   //  Dvije ekstenzije Voiceflow widgeta. Izgled prati kartice artikala
   //  (kartica-artikla.js): bijela kartica sa sjenom, svijetlosiva ploča,
@@ -11,7 +11,9 @@
   //  OrderFormExtension → trace "ext_order_form"
   //  (šalje ga Voiceflow funkcija "Forma narudžbe")
   //   { id, broj, email, napomena }
-  //   id        jedinstvena oznaka forme (po njoj se pamti je li poslana)
+  //   id        jedinstvena oznaka forme. Trace s oznakom forme koja je već
+  //             u razgovoru nije nova forma, nego odgovor na njezinu
+  //             provjeru (vidi Slanje)
   //   broj      broj narudžbe koji Marti već zna (može biti prazno)
   //   email     e-mail adresa koju Marti već zna (može biti prazno)
   //   napomena  tekst u ružičastom okviru na vrhu forme, npr. "Nažalost, ne
@@ -23,18 +25,35 @@
   //   (gmial.com, gmail.co, hotmail.hr…), ispod polja ponudi ispravak
   //   ("Jeste li mislili …@gmail.com?"); prvi pritisak na gumb tada samo
   //   pokaže prijedlog, drugi pošalje upisano.
-  //   Slanje: forma u kupčevo ime pošalje Marti poruku
-  //     "Broj narudžbe: 58126, e-mail: ime.prezime@gmail.com"
-  //   (window.voiceflow.chat.interact – u chatu se vidi kao kupčeva poruka).
-  //   Playbook "Status narudžbe" prepoznaje baš taj oblik poruke, pa ga
-  //   (POSTAVKE: tekstovi.poruka) mijenjaj samo zajedno s playbookom.
-  //   Poslana forma se sklopi u redak "Provjera narudžbe · Poslano" (i nakon
-  //   ponovnog učitavanja stranice). Kad nakon nje stigne nova forma ili
-  //   kartica statusa, i neposlana forma se sklopi: aktivna je samo zadnja.
+  //   Slanje: forma ne piše poruku u chat, nego Voiceflowu pošalje event
+  //     { type: 'event', payload: { event: { name: 'marti_provjera_narudzbe',
+  //       broj, email, forma: id, pokusaj } } }
+  //   (window.voiceflow.chat.interact; pokusaj = koji put se ista forma
+  //   šalje). Podaci moraju biti unutar payload.event: polja izvan njega
+  //   Voiceflow ne prenosi, a tijek ih čita kao
+  //   {last_event.payload.event.broj} itd.
+  //   Event pokreće tijek "Provjera narudžbe iz forme", pa naziv
+  //   eventa (POSTAVKE: provjera.dogadjaj) mijenjaj samo zajedno s
+  //   Voiceflowom. Dok provjera traje, forma je sklopljena u redak
+  //   "Provjera narudžbe" s tri perlice koje se valovito dižu i spuštaju
+  //   (Voiceflowov oblačić s točkicama se tada ne vidi), a odgovor se
+  //   pokaže u istom oblačiću:
+  //    - kartica statusa (ext_order_status s poljem forma = id): oblačić se
+  //      glatko raširi u karticu
+  //    - ista forma s napomenom (ext_order_form s istim id-jem, npr. kad
+  //      narudžba nije pronađena): oblačić se vrati u formu, upisano ostaje
+  //   Voiceflowova poruka s tim odgovorom ostaje prazna i ne prikazuje se.
+  //   Bez odgovora (najdulje 25 s), ili ako je razgovor završen, forma se
+  //   vrati s napomenom. Kad Voiceflow razgovor iscrta iznova (npr. nakon
+  //   ponovnog učitavanja stranice), oblačić je odmah u konačnom stanju;
+  //   ako je stranica učitana usred provjere, forma se vrati s napomenom
+  //   da se podaci upišu ponovno (e-mail adresa se ne pamti).
+  //   Kad nakon forme stigne nova forma ili kartica statusa, neposlana
+  //   forma se sklopi u sivi redak: aktivna je samo zadnja.
   //
   //  OrderStatusExtension → trace "ext_order_status"
   //  (šalje ga Voiceflow funkcija "Provjera narudžbe")
-  //   { id, broj, status, naziv, korak, objasnjenje, datum, stavke }
+  //   { id, broj, status, naziv, korak, objasnjenje, datum, stavke, napomena, forma }
   //   status       status iz webshopa: processing, on-hold, pending,
   //                completed, cancelled ili neki drugi
   //   naziv        status na hrvatskom ("U obradi")
@@ -45,11 +64,17 @@
   //   datum        datum narudžbe "2026-12-12" → "12. prosinca 2026."
   //   stavke       [{ naziv, kolicina }]; naziv kao u webshopu, "Prada ▻ Luna
   //                Rossa Carbon Eau de Parfum 50 ml" ima podebljanu marku
+  //   napomena     ružičasti okvir na dnu kartice (npr. narudžba je u obradi
+  //                dulje od 5 radnih dana); prazno = bez okvira
+  //   forma        oznaka forme iz koje je stigla provjera: kartica se tada
+  //                pokaže u oblačiću te forme; prazno = nova poruka
   //   Nazive i objašnjenja statusa piše funkcija u Voiceflowu, prema
   //   playbooku "Status narudžbe"; ovdje su samo zamjenski nazivi i ikone
   //   (STATUSI niže), za slučaj da trace stigne bez njih.
   //
-  //  Modul ne zapisuje e-mail adrese u konzolu i nema nikakav ključ.
+  //  Modul ne zapisuje e-mail adrese u konzolu ni u spremište preglednika
+  //  (pamti samo oznake poslanih formi i kad su poslane) i nema nikakav
+  //  ključ.
   // ═════════════════════════════════════════════════════════════════════
 
 
@@ -86,13 +111,15 @@
       greskaBroja: 'Upišite broj narudžbe – samo brojke, npr. 58126.',
       greskaEmaila: 'Upišite cijelu e-mail adresu, npr. ime.prezime@gmail.com.',
       prijedlog: 'Jeste li mislili {email}?',
-      poslano: 'Poslano',
+      provjerava: 'Provjeravam narudžbu…',          // za čitače zaslona, dok traje provjera
+      // napomene na vrhu forme kad provjera iz forme ne uspije u chatu
       nemaSlanja: 'Formu trenutno ne mogu poslati. Upišite broj narudžbe i e-mail adresu u poruku.',
-      nijePoslano: 'Poruka nije poslana. Ako je razgovor završen, pokrenite novi razgovor pa ponovno zatražite provjeru narudžbe.',
-      // poruka koju forma pošalje u kupčevo ime (playbook "Status narudžbe" je prepoznaje)
-      poruka: 'Broj narudžbe: {broj}, e-mail: {email}',
+      nijeProvjereno: 'Status narudžbe trenutno ne mogu provjeriti. Pokušajte ponovno za nekoliko minuta ili nam pišite na webshop@martimex.hr.',
+      zavrsen: 'Razgovor je završen. Pokrenite novi razgovor pa ponovno zatražite provjeru narudžbe.',
+      nijeDovrseno: 'Provjera nije dovršena. Upišite podatke ponovno pa pritisnite „Provjeri status”.',
 
       oznakaKartice: 'Status narudžbe #{broj}',   // za čitače zaslona
+      najava: 'Status narudžbe #{broj}: {naziv}.', // za čitače zaslona, kad se forma pretvori u karticu
       nadnaslov: 'Status narudžbe',
       narudzba: 'Narudžba #{broj}',
       naruceno: 'Naručeno {datum}',
@@ -103,6 +130,14 @@
       koraci: ['Zaprimljena', 'U obradi', 'Predana kuriru'],
       zavrseno: 'završeno',                        // za čitače zaslona, uz završene korake
       predmetUpita: 'Narudžba #{broj}'             // predmet e-maila kad kupac klikne adresu u objašnjenju
+    },
+
+    // Provjera iz forme: forma Voiceflowu pošalje event (ne poruku) i čeka
+    // odgovor (kartica statusa ili ista forma s napomenom)
+    provjera: {
+      dogadjaj: 'marti_provjera_narudzbe',  // event "Provjera narudžbe iz forme" u Voiceflowu (mijenjaj samo zajedno s njim)
+      najkrace: 0.6,                        // s: redak s perlicama vidi se barem toliko (da ne bljesne)
+      najdulje: 25                          // s: bez odgovora toliko dugo forma se vrati s napomenom
     },
 
     // Česte domene: kad je upisana domena vrlo slična nekoj od njih,
@@ -284,6 +319,7 @@
       .mx-n-napomena .mx-n-ikona { width: 18px; height: 18px; margin-top: .5px; }
       .mx-n-napomena-tekst { min-width: 0; margin: 0; }
       .mx-n-napomena .mx-n-poveznica { text-decoration-color: currentColor; }
+      .mx-n-tijelo > .mx-n-napomena { margin-top: 16px; }   /* na kartici statusa: ispod objašnjenja */
 
       /* ── forma ── */
       .mx-n-polja {
@@ -373,12 +409,6 @@
       .mx-n-prijedlog:hover b { text-decoration-color: var(--mx-n-tinta); }
       .mx-n-prijedlog:focus { outline: none; }
       .mx-n-prijedlog:focus-visible { outline: 2px solid var(--mx-n-tinta); outline-offset: 2px; border-radius: 4px; }
-      .mx-n-greska-slanja {
-        margin: 16px 0 0;
-        font-size: 12.5px;
-        line-height: 17px;
-        color: var(--mx-n-greska);
-      }
 
       /* gumb: kao "Pogledaj proizvod" na kartici artikla */
       .mx-n-gumb {
@@ -410,7 +440,6 @@
         -webkit-tap-highlight-color: transparent;
         transition: background-color .2s ease;
       }
-      .mx-n-greska-slanja + .mx-n-gumb { margin-top: 10px; }
       .mx-n-gumb:focus { outline: none; }
       .mx-n-gumb:focus-visible { outline: 2px solid var(--mx-n-tinta); outline-offset: 3px; }
       .mx-n-gumb:active { background-color: #000000; }
@@ -426,7 +455,9 @@
         overflow-wrap: anywhere;
       }
 
-      /* ── sklopljena forma: jedan redak "Provjera narudžbe · Poslano" ── */
+      /* ── sklopljena forma: redak "Provjera narudžbe" ──
+         provjera: crni paket, naslov i tri perlice koje se valovito dižu i
+         spuštaju; zastarjela (nije poslana, a stigla je novija): siva */
       .mx-n-redak {
         display: none;
         align-items: center;
@@ -442,31 +473,81 @@
         line-height: 20px;
         outline: none;
       }
-      .mx-n[data-mx-n-stanje="poslana"] > .mx-n-forma,
+      .mx-n[data-mx-n-stanje="provjera"] > .mx-n-forma,
+      .mx-n[data-mx-n-stanje="gotova"] > .mx-n-forma,
       .mx-n[data-mx-n-stanje="zastarjela"] > .mx-n-forma { display: none; }
-      .mx-n[data-mx-n-stanje="poslana"] > .mx-n-redak,
+      .mx-n[data-mx-n-stanje="provjera"] > .mx-n-redak,
       .mx-n[data-mx-n-stanje="zastarjela"] > .mx-n-redak { display: flex; }
-      .mx-n-redak-znak {
-        display: grid;
-        place-items: center;
+      /* rezultat: kartica statusa u oblačiću forme */
+      .mx-n > .mx-n-rezultat { display: none; }
+      .mx-n[data-mx-n-stanje="gotova"] > .mx-n-rezultat { display: flex; }
+      .mx-n-forma:focus, .mx-n-napomena:focus, .mx-n-rezultat:focus { outline: none; }
+      .mx-n-redak > .mx-n-ikona { width: 22px; height: 22px; }
+      .mx-n-redak-naslov { min-width: 0; font-weight: 600; color: var(--mx-n-tinta); }
+      .mx-n[data-mx-n-stanje="zastarjela"] .mx-n-redak > .mx-n-ikona { stroke: var(--mx-n-siva); }
+      .mx-n[data-mx-n-stanje="zastarjela"] .mx-n-redak-naslov { color: var(--mx-n-siva); font-weight: 400; }
+      .mx-n-perlice {
+        display: none;
+        align-items: center;
+        gap: 4px;
+        height: 20px;
+        margin-left: 1px;
+      }
+      .mx-n[data-mx-n-stanje="provjera"] .mx-n-perlice { display: inline-flex; }
+      .mx-n-perla {
+        display: block;
         flex: none;
-        width: 22px;
-        height: 22px;
+        width: 5px;
+        height: 5px;
         border-radius: 50%;
         background: var(--mx-n-tinta);
+        box-shadow: 0 1px 1.5px rgba(0, 0, 0, .16);
+        animation: mx-n-val 1.2s cubic-bezier(.45, 0, .55, 1) infinite both;
       }
-      .mx-n-redak-znak .mx-n-ikona { width: 16px; height: 16px; stroke: #ffffff; stroke-width: 1.8; }
-      .mx-n-redak > .mx-n-ikona { width: 22px; height: 22px; stroke: var(--mx-n-siva); }
-      .mx-n-redak-naslov { min-width: 0; font-weight: 600; color: var(--mx-n-tinta); }
-      .mx-n-redak-stanje { color: var(--mx-n-siva); white-space: nowrap; }
-      .mx-n-redak-tocka { margin-right: 8px; }
-      .mx-n[data-mx-n-stanje="zastarjela"] .mx-n-redak-znak,
-      .mx-n[data-mx-n-stanje="zastarjela"] .mx-n-redak-stanje,
-      .mx-n[data-mx-n-stanje="poslana"] .mx-n-redak > .mx-n-ikona { display: none; }
-      .mx-n[data-mx-n-stanje="zastarjela"] .mx-n-redak-naslov { color: var(--mx-n-siva); font-weight: 400; }
-      /* forma se sklapa: visina se smanji glatko, redak se blago pojavi */
-      .mx-n-sklapa { transition: height .5s var(--mx-n-glatko); }
-      .mx-n-sklapa > .mx-n-redak { animation: mx-n-prozirnost .35s ease .05s backwards; }
+      .mx-n-perla:nth-child(2) { animation-delay: .15s; }
+      .mx-n-perla:nth-child(3) { animation-delay: .3s; }
+      @keyframes mx-n-val {
+        0%, 55%, 100% { transform: translateY(0); opacity: .45; }
+        27% { transform: translateY(-4px); opacity: 1; }
+      }
+      @keyframes mx-n-treptaj {
+        0%, 100% { opacity: .35; }
+        50% { opacity: 1; }
+      }
+      /* oblačić mijenja oblik (forma, redak, kartica): bijeli oblačić je
+         cijelo vrijeme tu i glatko mijenja visinu, a novi sadržaj u njemu
+         blago izroni; što još ne stane, ne vidi se (sjena sa strane ostaje) */
+      .mx-n-mijenja {
+        transition: height .5s var(--mx-n-glatko);
+        clip-path: inset(-40px -40px 14px -40px);
+      }
+      .mx-n-mijenja::before {
+        content: '';
+        position: absolute;
+        z-index: -1;
+        top: 6px;
+        bottom: 14px;
+        left: 0;
+        width: 100%;
+        max-width: 400px;
+        border-radius: var(--mx-n-zaobljenje);
+        background: var(--mx-n-kartica);
+        box-shadow: var(--mx-n-sjena);
+      }
+      .mx-n-mijenja > .mx-n-forma,
+      .mx-n-mijenja > .mx-n-redak,
+      .mx-n-mijenja > .mx-n-rezultat { animation: mx-n-prozirnost .4s ease .06s backwards; }
+
+      /* ── Voiceflowova poruka s odgovorom na provjeru iz forme: prazna je
+         (odgovor je u oblačiću forme), pa se ne prikazuje; ni prije nego
+         što je modul obradi ── */
+      .vfrc-system-response:has(.vfrc-message--extension-OrderForm > span:empty),
+      .vfrc-system-response:has(.vfrc-message--extension-OrderStatus > span:empty) { display: none !important; }
+      .vfrc-system-response[data-mx-n-skriveno],
+      .vfrc-system-response--container[data-mx-n-prazan] { display: none !important; }
+      /* dok traje provjera iz forme, perlice u retku zamjenjuju Voiceflowov
+         oblačić s točkicama */
+      :host([data-mx-n-provjera]) .vfrc-typing-indicator--container { display: none !important; }
 
       /* ── kartica statusa ── */
       .mx-n-ploca {
@@ -666,20 +747,24 @@
       @media (forced-colors: active) {
         .mx-n-kartica, .mx-n-redak, .mx-n-napomena { border: 1px solid CanvasText; }
         .mx-n-ikona { stroke: CanvasText; }
-        .mx-n-redak-znak .mx-n-ikona { stroke: CanvasText; }
         .mx-n-unos { border: 1px solid CanvasText; }
         .mx-n-gumb { border: 1px solid ButtonText; }
-        .mx-n-napredak { forced-color-adjust: none; }
+        .mx-n-napredak, .mx-n-perlice { forced-color-adjust: none; }
         .mx-n-staza, .mx-n-tocka { background: GrayText; }
         .mx-n-staza-puna, .mx-n-gotov .mx-n-tocka, .mx-n-trenutni .mx-n-tocka { background: CanvasText; }
         .mx-n-korak-tekst { color: CanvasText; }
+        .mx-n-perla { background: CanvasText; box-shadow: none; }
       }
 
       @media (prefers-reduced-motion: reduce) {
         .mx-n-pojava .mx-n-kartica { animation: mx-n-prozirnost .35s linear backwards; animation-delay: 0s; }
         .mx-n-unos, .mx-n-gumb, .mx-n-poveznica, .mx-n-prijedlog b, .mx-n-vise { transition: none; }
-        .mx-n-sklapa { transition: none; }
-        .mx-n-sklapa > .mx-n-redak { animation: none; }
+        .mx-n-mijenja { transition: none; clip-path: none; }
+        .mx-n-mijenja > .mx-n-forma,
+        .mx-n-mijenja > .mx-n-redak,
+        .mx-n-mijenja > .mx-n-rezultat { animation: none; }
+        /* perlice ne skaču, samo tiho trepere */
+        .mx-n-perla { animation-name: mx-n-treptaj; animation-duration: 1.6s; animation-timing-function: ease-in-out; box-shadow: none; }
       }
     `;
 
@@ -823,16 +908,27 @@
       setTimeout(function () { korijen.classList.remove('mx-n-pojava'); }, 1000);
     }
 
-    // Poslane forme (samo njihove oznake, bez podataka kupca)
+    // Poslane forme: oznaka forme, vrijeme slanja i je li stigla kartica (g),
+    // bez podataka kupca. Po tome se nakon ponovnog učitavanja stranice zna
+    // da je forma poslana (stara verzija modula pamtila je samo oznake).
     const POSLANO = 'mx_narudzba_poslano';
-    function jePoslana(id) { return citaj(POSLANO).indexOf(id) !== -1; }
-    function zapamtiPoslanu(id) {
-      const l = citaj(POSLANO).filter(function (x) { return x !== id; });
-      l.push(id);
+    function poslane() {
+      return citaj(POSLANO).map(function (z) {
+        return typeof z === 'string' ? { id: z, t: 0, stara: 1 } : z;
+      }).filter(function (z) { return z && typeof z.id === 'string'; });
+    }
+    function zapisPoslane(id) {
+      return poslane().find(function (z) { return z.id === id; }) || null;
+    }
+    function zapamtiPoslanu(id, gotova) {
+      const l = poslane().filter(function (z) { return z.id !== id; });
+      const z = { id: id, t: Date.now() };
+      if (gotova) z.g = 1;
+      l.push(z);
       spremi(POSLANO, l);
     }
     function zaboraviPoslanu(id) {
-      spremi(POSLANO, citaj(POSLANO).filter(function (x) { return x !== id; }));
+      spremi(POSLANO, poslane().filter(function (z) { return z.id !== id; }));
     }
 
     // Element koji je već iscrtan za istu formu ili karticu
@@ -853,13 +949,23 @@
 
     // ── REDOSLIJED ───────────────────────────────────────────────────────
     // Forme i kartice statusa redom kojim su se prvi put pojavile u
-    // razgovoru. Aktivna je samo forma koja je zadnja; starije se sklope.
+    // razgovoru (forma vraćena s napomenom ide na kraj). Aktivna je samo
+    // forma koja je zadnja; starije se sklope.
     const ZAPISI = [];
-    function prijavi(id, vrsta) {
+    function nadjiZapis(id) {
       for (let i = 0; i < ZAPISI.length; i++) if (ZAPISI[i].id === id) return ZAPISI[i];
-      const z = { id: id, vrsta: vrsta, korijen: null, nastao: 0 };
-      ZAPISI.push(z);
-      return z;
+      return null;
+    }
+    function prijavi(id, vrsta) {
+      const z = nadjiZapis(id);
+      if (z) return z;
+      const novi = { id: id, vrsta: vrsta, korijen: null, ui: null, nastao: 0 };
+      ZAPISI.push(novi);
+      return novi;
+    }
+    function naKraj(id) {
+      const i = ZAPISI.findIndex(function (z) { return z.id === id; });
+      if (i !== -1 && i < ZAPISI.length - 1) ZAPISI.push(ZAPISI.splice(i, 1)[0]);
     }
     function jeZadnji(id) { return ZAPISI.length > 0 && ZAPISI[ZAPISI.length - 1].id === id; }
     // Starija forma se sklopi glatko samo ako je kupac već vidio (dok se
@@ -867,48 +973,334 @@
     function uskladiForme() {
       const sad = Date.now();
       ZAPISI.forEach(function (z) {
-        if (z.vrsta === 'forma' && z.korijen) postaviStanje(z.korijen, stanjeForme(z.id), sad - z.nastao > 1500);
+        if (z.vrsta !== 'forma' || !z.korijen) return;
+        const glatko = sad - z.nastao > 1500;
+        if (z.ui) z.ui.stanje(glatko);
+        else postaviStanje(z.korijen, stanjeForme(z.id), glatko);
       });
     }
 
     // ── FORMA ────────────────────────────────────────────────────────────
-    // Što je kupac upisao (samo u memoriji, dok je stranica otvorena): ako
-    // Voiceflow formu iscrta iznova, upisano ostaje
+    // Stanje svake forme (samo u memoriji, dok je stranica otvorena): što
+    // je kupac upisao, napomena, provjera u tijeku i kartica statusa. Ako
+    // Voiceflow formu iscrta iznova, sve ostaje.
     const FORME = {};
     let brojac = 0;
+    let slanja = 0;
+    // traceovi odgovora koji su već prikazani u oblačiću forme
+    const PRIMLJENO = new WeakSet();
 
+    function novaForma(d, trace) {
+      const f = {
+        broj: d.broj ? cistiBroj(d.broj) : '',
+        email: d.email ? cistiEmail(d.email) : '',
+        napomena: d.napomena,
+        stanje: 'aktivna',   // aktivna | provjera | gotova | stara (poslana u staroj verziji modula)
+        uzivo: false,        // provjera je poslana s ove stranice i čeka se odgovor
+        izvorni: trace,      // trace s kojim je forma stigla (ostali s istim id-jem su odgovori)
+        kartica: null,       // podaci kartice statusa kad je provjera uspjela
+        pokusaj: 0,          // koliko je puta poslana
+        vracena: 0,          // koliko se puta vratila s napomenom
+        poslano: 0,          // kad je zadnji put poslana
+        odgovoreno: 0,       // kad je Voiceflow završio odgovor na zadnje slanje
+        slanje: 0,           // oznaka zadnjeg slanja (stariji satovi ga ne diraju)
+        satovi: []
+      };
+      // poslana prije ponovnog učitavanja stranice: dok Voiceflow iscrtava
+      // spremljeni razgovor, iscrta i odgovor (karticu ili formu s
+      // napomenom); ako ga nema, forma se vrati
+      const z = zapisPoslane(d.id);
+      if (z && z.stara) f.stanje = 'stara';
+      else if (z) {
+        f.stanje = 'provjera';
+        f.satovi.push(setTimeout(function () {
+          if (f.stanje === 'provjera' && !f.uzivo) vratiFormu(d.id, z.g ? '' : T.nijeDovrseno, false);
+        }, 2500));
+      }
+      return f;
+    }
+    function ocisti(f) {
+      f.satovi.forEach(function (s) { clearTimeout(s); });
+      f.satovi = [];
+    }
+
+    // aktivna | provjera | gotova | zastarjela
     function stanjeForme(id) {
       const f = FORME[id];
-      if ((f && f.poslano) || jePoslana(id)) return 'poslana';
+      if (f && (f.stanje === 'provjera' || f.stanje === 'gotova')) return f.stanje;
+      if (f && f.stanje === 'stara') return 'zastarjela';
       return jeZadnji(id) ? 'aktivna' : 'zastarjela';
     }
 
-    // aktivna | poslana | zastarjela; aktivna forma se sklapa glatko
-    function postaviStanje(korijen, stanje, glatko) {
+    // Promjena oblika oblačića (forma, redak, kartica). Glatko: visina se
+    // mijenja postupno, a novi sadržaj blago izroni. naPocetku(visina) se
+    // pozove kad promjena počne (visina je konačna visina oblačića), a
+    // nakon() kad je gotova.
+    function postaviStanje(korijen, stanje, glatko, nakon, naPocetku) {
       const staro = korijen.getAttribute('data-mx-n-stanje');
-      if (staro === stanje) return;
-      const prije = glatko && staro === 'aktivna' && !MIRNO.matches && korijen.isConnected ? korijen.offsetHeight : 0;
+      if (staro === stanje) { if (nakon) nakon(); return; }
+      const animiraj = !!glatko && !MIRNO.matches && korijen.isConnected && korijen.getClientRects().length > 0;
+      const prije = animiraj ? korijen.getBoundingClientRect().height : 0;
+      if (korijen.mxKraj) korijen.mxKraj();                    // prekini prijašnju promjenu
       korijen.setAttribute('data-mx-n-stanje', stanje);
-      if (!prije) return;
-      const poslije = korijen.offsetHeight;
-      if (Math.abs(prije - poslije) < 2) return;
+      if (stanje === 'provjera') korijen.setAttribute('aria-busy', 'true');
+      else korijen.removeAttribute('aria-busy');
+      if (!animiraj) { if (nakon) nakon(); return; }
+      const poslije = korijen.getBoundingClientRect().height;
+      if (Math.abs(prije - poslije) < 2) { if (nakon) nakon(); return; }
       korijen.style.height = prije + 'px';
       void korijen.offsetHeight;                               // preglednik zapamti početnu visinu
-      korijen.classList.add('mx-n-sklapa');
+      korijen.classList.add('mx-n-mijenja');
       korijen.style.height = poslije + 'px';
       let gotovo = false;
+      const sat = setTimeout(kraj, 700);
       function kraj() {
         if (gotovo) return;
         gotovo = true;
-        korijen.classList.remove('mx-n-sklapa');
+        clearTimeout(sat);
+        korijen.removeEventListener('transitionend', naKraju);
+        korijen.classList.remove('mx-n-mijenja');
         korijen.style.height = '';
+        korijen.mxKraj = null;
+        if (nakon) nakon();
       }
-      korijen.addEventListener('transitionend', function t(e) {
-        if (e.target !== korijen || e.propertyName !== 'height') return;
-        korijen.removeEventListener('transitionend', t);
-        kraj();
+      function naKraju(e) { if (e.target === korijen && e.propertyName === 'height') kraj(); }
+      korijen.addEventListener('transitionend', naKraju);
+      korijen.mxKraj = kraj;
+      if (naPocetku) naPocetku(poslije);
+    }
+
+    // ── CHAT (Voiceflowov widget) ────────────────────────────────────────
+    const PROVJERA = 'data-mx-n-provjera';    // atribut na #voiceflow-chat dok traje provjera iz forme
+    function korijenChata(n) { return n && n.getRootNode ? n.getRootNode() : document; }
+    // Razgovor je završen: Voiceflow tada ispod poruka pokaže crtu s
+    // natpisom i više ništa ne šalje (ni event)
+    function zavrsen(kor) { return !!(kor && kor.querySelector && kor.querySelector('.vfrc-chat--status')); }
+    // Je li u chatu vidljiva Voiceflowova poruka koje pri slanju nije bilo
+    function novaPoruka(kor, vidjeno) {
+      if (!vidjeno || !kor || !kor.querySelectorAll) return false;
+      return Array.prototype.some.call(kor.querySelectorAll('.vfrc-system-response'), function (r) {
+        return !vidjeno.has(r) && !r.hasAttribute('data-mx-n-skriveno') && r.getClientRects().length > 0;
       });
-      setTimeout(kraj, 700);
+    }
+
+    // Voiceflowova poruka s odgovorom na provjeru iz forme ostaje prazna
+    // (odgovor je u oblačiću forme), pa se ne prikazuje; ne prikazuje se ni
+    // okvir Voiceflowova odgovora dok je u njemu samo ona
+    const PRACENI = new WeakSet();
+    function sakrijPoruku(element) {
+      const poruka = element.closest ? element.closest('.vfrc-system-response') : null;
+      if (!poruka) { element.hidden = true; return; }
+      poruka.setAttribute('data-mx-n-skriveno', '');
+      const okvir = poruka.parentElement;
+      if (!okvir || !okvir.classList.contains('vfrc-system-response--container')) return;
+      uskladiOkvir(okvir);
+      if (!PRACENI.has(okvir) && typeof MutationObserver === 'function') {
+        PRACENI.add(okvir);
+        new MutationObserver(function () { uskladiOkvir(okvir); }).observe(okvir, { childList: true });
+      }
+    }
+    function uskladiOkvir(okvir) {
+      const prazan = Array.prototype.every.call(okvir.children, function (c) {
+        return c.hasAttribute('data-mx-n-skriveno') || c.classList.contains('vfrc-typing-indicator--container');
+      });
+      if (prazan) okvir.setAttribute('data-mx-n-prazan', '');
+      else okvir.removeAttribute('data-mx-n-prazan');
+    }
+
+    // Dok traje provjera iz forme, Voiceflowov oblačić s točkicama se ne
+    // vidi (umjesto njega su perlice u retku). Kad provjera završi, atribut
+    // se makne tek kad Voiceflow makne svoj oblačić (najdulje 3 s), da se
+    // oblačić ne pojavi na trenutak.
+    let domacin = null, korChata = null, satTipkanja = 0;
+    function tipkanje(n) {
+      if (n) {
+        const kor = korijenChata(n);
+        if (kor && kor.host) { domacin = kor.host; korChata = kor; }
+      }
+      if (!domacin) return;
+      clearTimeout(satTipkanja);
+      const ceka = Object.keys(FORME).some(function (id) { return FORME[id].stanje === 'provjera' && FORME[id].uzivo; });
+      if (ceka) { domacin.setAttribute(PROVJERA, ''); return; }
+      if (!domacin.hasAttribute(PROVJERA)) return;
+      const rok = Date.now() + 3000;
+      (function cekaj() {
+        if (korChata.querySelector('.vfrc-typing-indicator') && Date.now() < rok) { satTipkanja = setTimeout(cekaj, 120); return; }
+        domacin.removeAttribute(PROVJERA);
+      })();
+    }
+
+    // Oblačić koji mijenja oblik mora se vidjeti: cijeli, a ako je viši od
+    // prostora za poruke, od vrha. Kad oblačić tek počne rasti, visina je
+    // njegova konačna visina: chat klizi dok oblačić raste.
+    function pokazi(korijen, visina) {
+      if (!korijen.isConnected) return;
+      let p = korijen.parentElement;
+      while (p && !(p.scrollHeight > p.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(p).overflowY))) p = p.parentElement;
+      if (!p) return;
+      const okvir = p.getBoundingClientRect();
+      const r = korijen.getBoundingClientRect();
+      const h = visina || r.height;
+      let pomak = 0;
+      if (r.top < okvir.top || h > okvir.height - 16) pomak = r.top - okvir.top - 8;
+      else if (r.top + h > okvir.bottom) pomak = r.top + h - okvir.bottom + 8;
+      if (Math.abs(pomak) < 2) return;
+      try { p.scrollTo({ top: p.scrollTop + pomak, behavior: MIRNO.matches ? 'auto' : 'smooth' }); }
+      catch (e) { p.scrollTop += pomak; }
+    }
+    // promjena oblika nakon odgovora: chat klizi zajedno s oblačićem, a na
+    // kraju se još jednom provjeri da se oblačić vidi
+    function promijeni(ui, glatko) {
+      ui.stanje(glatko, function () { if (glatko) pokazi(ui.korijen); },
+        glatko ? function (visina) { pokazi(ui.korijen, visina); } : null);
+    }
+
+    // ── PROVJERA IZ FORME ────────────────────────────────────────────────
+    // Forma pošalje Voiceflowu event (ne poruku): u chatu nema kupčeve
+    // poruke, a forma se sklopi u redak s perlicama dok ne stigne odgovor
+    function posalji(id) {
+      const f = FORME[id];
+      const z = nadjiZapis(id);
+      if (!f || !z || !z.ui) return;
+      const ui = z.ui;
+      const kor = korijenChata(ui.korijen);
+      const chat = window.voiceflow && window.voiceflow.chat;
+      if (!chat || typeof chat.interact !== 'function') { ui.napomena(T.nemaSlanja); ui.fokus('napomena'); return; }
+      if (zavrsen(kor)) { ui.napomena(T.zavrsen); ui.fokus('napomena'); return; }
+
+      const fokus = ui.imaFokus();
+      const slanje = ++slanja;
+      ocisti(f);
+      f.slanje = slanje;
+      f.pokusaj = Math.max(f.pokusaj, f.vracena) + 1;
+      f.stanje = 'provjera';
+      f.uzivo = true;
+      f.poslano = Date.now();
+      f.odgovoreno = 0;
+      zapamtiPoslanu(id, false);
+      ui.stanje(true);
+      // fokus ide na redak (tipkovnica na mobitelu se zatvori)
+      if (fokus) ui.fokus('redak');
+      else ui.najavi(T.provjerava);
+      tipkanje(ui.korijen);
+
+      const vidjeno = kor.querySelectorAll ? new WeakSet(Array.prototype.slice.call(kor.querySelectorAll('.vfrc-system-response'))) : null;
+      function ceka() { return f.slanje === slanje && f.stanje === 'provjera'; }
+      // bez odgovora: forma se vrati s napomenom
+      f.satovi.push(setTimeout(function () {
+        if (!ceka()) return;
+        console.warn('[Martimex] Provjera narudžbe: odgovor na provjeru iz forme nije stigao');
+        vratiFormu(id, zavrsen(kor) ? T.zavrsen : T.nijeProvjereno, true);
+      }, P.provjera.najdulje * 1000));
+
+      // podaci idu unutar payload.event: polja izvan njega Voiceflow ne prenosi
+      const zahtjev = {
+        type: 'event',
+        payload: { event: { name: P.provjera.dogadjaj, broj: f.broj, email: f.email, forma: id, pokusaj: f.pokusaj } }
+      };
+      Promise.resolve()
+        .then(function () { return chat.interact(zahtjev); })
+        .then(function () {
+          // Voiceflow je odgovorio do kraja; ako u odgovoru nije bilo
+          // rezultata provjere, forma se vrati (bez napomene kad je Marti
+          // odgovorila nečim drugim)
+          if (f.slanje === slanje) f.odgovoreno = Date.now();
+          f.satovi.push(setTimeout(function () {
+            if (!ceka()) return;
+            if (zavrsen(kor)) { vratiFormu(id, T.zavrsen, true); return; }
+            const drugo = novaPoruka(kor, vidjeno);
+            if (!drugo) console.warn('[Martimex] Provjera narudžbe: u odgovoru na provjeru iz forme nema rezultata');
+            vratiFormu(id, drugo ? '' : T.nijeProvjereno, true);
+          }, 1500));
+        }, function (g) {
+          console.warn('[Martimex] Provjera narudžbe: provjera iz forme nije poslana', g && g.message);
+          if (ceka()) vratiFormu(id, T.nijeProvjereno, true);
+        });
+    }
+
+    // Forma se vrati u oblačić (provjera nije uspjela): napomena na vrhu,
+    // upisano ostaje
+    function vratiFormu(id, poruka, glatko) {
+      const f = FORME[id];
+      if (!f) return;
+      ocisti(f);
+      f.stanje = 'aktivna';
+      f.uzivo = false;
+      f.slanje = 0;
+      f.napomena = poruka || '';
+      zaboraviPoslanu(id);
+      const z = nadjiZapis(id);
+      if (z && z.ui && z.korijen && z.korijen.isConnected) {
+        const ui = z.ui;
+        const fokus = ui.imaFokus();
+        ui.napomena(f.napomena);
+        promijeni(ui, glatko);
+        if (fokus) ui.fokus('napomena');
+      }
+      tipkanje();
+      uskladiForme();
+    }
+
+    // Ista forma vraćena iz Voiceflowa (narudžba nije pronađena…): oblačić
+    // se vrati u formu s njezinom napomenom i s podacima koji su poslani
+    function vratiSNapomenom(id, d) {
+      const f = FORME[id];
+      if (!f || f.stanje === 'gotova') return;
+      const uzivo = f.uzivo && f.stanje === 'provjera';
+      f.vracena++;
+      if (d.broj && ispravanBroj(cistiBroj(d.broj))) f.broj = cistiBroj(d.broj);
+      if (d.email) f.email = cistiEmail(d.email);
+      const z = nadjiZapis(id);
+      if (z && z.ui) z.ui.upisi();
+      naKraj(id);
+      vratiFormu(id, d.napomena, uzivo);
+    }
+
+    // Provjera je uspjela: oblačić forme se raširi u karticu statusa
+    function pokaziKarticu(id, d) {
+      const f = FORME[id];
+      if (!f) return;
+      ocisti(f);
+      const uzivo = f.uzivo && f.stanje === 'provjera';
+      f.stanje = 'gotova';
+      f.uzivo = false;
+      f.slanje = 0;
+      f.kartica = d;
+      zapamtiPoslanu(id, true);
+      const z = nadjiZapis(id);
+      if (z && z.ui && z.korijen && z.korijen.isConnected) {
+        const ui = z.ui;
+        const fokus = ui.imaFokus();
+        ui.kartica(d);
+        promijeni(ui, uzivo);
+        if (fokus) ui.fokus('kartica');
+        if (uzivo) ui.najavi(d.broj ? zamijeni(T.najava, { broj: d.broj, naziv: d.naziv }) : d.naziv);
+      }
+      tipkanje();
+      uskladiForme();
+    }
+
+    // Trace s odgovorom na provjeru iz forme: Voiceflowova poruka s njim se
+    // sakrije, a odgovor se pokaže u oblačiću forme. Dok kupac gleda, tek
+    // kad se redak s perlicama vidio barem provjera.najkrace sekundi i kad
+    // je Voiceflow završio odgovor (tada chat sam klizne na dno; da se
+    // chat ne pomakne dolje pa natrag gore). Na kraj odgovora čeka se
+    // najdulje 1,5 s.
+    function upij(trace, element, id, primijeni) {
+      sakrijPoruku(element);
+      if (PRIMLJENO.has(trace)) return BEZ_CISCENJA;          // isti odgovor, iscrtan iznova
+      PRIMLJENO.add(trace);
+      const f = FORME[id];
+      if (!(f.uzivo && f.stanje === 'provjera')) { primijeni(); return BEZ_CISCENJA; }
+      const najdulje = Date.now() + 1500;
+      (function cekaj() {
+        const sad = Date.now();
+        const spreman = sad >= f.poslano + P.provjera.najkrace * 1000 &&
+          ((f.odgovoreno && sad >= f.odgovoreno + 200) || sad >= najdulje);
+        if (spreman) primijeni();
+        else setTimeout(cekaj, 40);
+      })();
+      return BEZ_CISCENJA;
     }
 
     // Broj narudžbe: samo brojke ("#58 126" → "58126", "Narudžba 58126" → "58126")
@@ -1024,12 +1416,7 @@
 
     function izgradiFormu(d, zapis) {
       const uid = 'mx-n-' + (++brojac);
-      const f = FORME[d.id] || (FORME[d.id] = {
-        broj: d.broj ? cistiBroj(d.broj) : '',
-        email: d.email ? cistiEmail(d.email) : '',
-        poslano: false,
-        salje: false
-      });
+      const f = FORME[d.id];
 
       const korijen = el('div', 'mx-n');
       korijen.setAttribute('data-mx-n-id', d.id);
@@ -1037,17 +1424,18 @@
 
       const forma = el('form', 'mx-n-kartica mx-n-forma');
       forma.noValidate = true;
+      forma.tabIndex = -1;
       forma.setAttribute('aria-labelledby', uid + '-naslov');
 
-      if (d.napomena) {
-        const nap = el('div', 'mx-n-napomena');
-        nap.setAttribute('role', 'alert');
-        nap.appendChild(ikona('info'));
-        const t = el('p', 'mx-n-napomena-tekst');
-        dodajTekst(t, d.napomena);
-        nap.appendChild(t);
-        forma.appendChild(nap);
-      }
+      // napomena (npr. narudžba nije pronađena): ružičasti okvir na vrhu
+      const nap = el('div', 'mx-n-napomena');
+      nap.setAttribute('role', 'alert');
+      nap.tabIndex = -1;
+      nap.hidden = true;
+      nap.appendChild(ikona('info'));
+      const napTekst = el('p', 'mx-n-napomena-tekst');
+      nap.appendChild(napTekst);
+      forma.appendChild(nap);
 
       const tijelo = el('div', 'mx-n-tijelo');
       const naslov = el('div', 'mx-n-naslov', T.naslov);
@@ -1074,11 +1462,6 @@
       polja.appendChild(pe.omot);
       tijelo.appendChild(polja);
 
-      const greskaSlanja = el('p', 'mx-n-greska-slanja');
-      greskaSlanja.setAttribute('role', 'alert');
-      greskaSlanja.hidden = true;
-      tijelo.appendChild(greskaSlanja);
-
       const gumb = el('button', 'mx-n-gumb', T.gumb);
       gumb.type = 'submit';
       tijelo.appendChild(gumb);
@@ -1089,27 +1472,31 @@
 
       pb.unos.setAttribute('aria-describedby', pb.greska.id + ' ' + savjet.id);
       pe.unos.setAttribute('aria-describedby', pe.greska.id + ' ' + prijedlog.id);
-      pb.unos.value = f.broj;
-      pe.unos.value = f.email;
 
       forma.appendChild(tijelo);
       korijen.appendChild(forma);
 
-      // sklopljena forma
+      // sklopljena forma: redak "Provjera narudžbe" (dok traje provjera s
+      // perlicama; zastarjela forma je siva)
       const redak = el('div', 'mx-n-redak');
       redak.tabIndex = -1;
-      const znak = el('span', 'mx-n-redak-znak');
-      znak.appendChild(ikona('kvacica'));
-      redak.appendChild(znak);
       redak.appendChild(ikona('paket'));
       redak.appendChild(el('span', 'mx-n-redak-naslov', T.naslov));
-      const stanjeRetka = el('span', 'mx-n-redak-stanje');
-      const tocka = el('span', 'mx-n-redak-tocka', '·');
-      tocka.setAttribute('aria-hidden', 'true');
-      stanjeRetka.appendChild(tocka);
-      stanjeRetka.appendChild(document.createTextNode(T.poslano));
-      redak.appendChild(stanjeRetka);
+      const perlice = el('span', 'mx-n-perlice');
+      perlice.setAttribute('aria-hidden', 'true');
+      for (let i = 0; i < 3; i++) perlice.appendChild(el('span', 'mx-n-perla'));
+      redak.appendChild(perlice);
+      const redakStanje = el('span', 'mx-n-skriveno');       // za čitače zaslona
+      redak.appendChild(redakStanje);
       korijen.appendChild(redak);
+
+      // kartica statusa kad provjera uspije (gradi se tek tada)
+      let rezultat = null;
+
+      // najave za čitače zaslona
+      const najava = el('div', 'mx-n-skriveno');
+      najava.setAttribute('aria-live', 'polite');
+      korijen.appendChild(najava);
 
       // ── greške i prijedlog ──
       function pokaziGresku(p, poruka) {
@@ -1208,23 +1595,9 @@
       });
 
       // ── slanje ──
-      function brojOdgovora() {
-        const k = korijen.getRootNode ? korijen.getRootNode() : document;
-        return k.querySelectorAll ? k.querySelectorAll('.vfrc-user-response').length : 0;
-      }
-      function vratiFormu(poruka) {
-        f.poslano = false;
-        f.salje = false;
-        zaboraviPoslanu(d.id);
-        postaviStanje(korijen, stanjeForme(d.id), false);
-        greskaSlanja.textContent = poruka;
-        greskaSlanja.hidden = false;
-      }
-
       forma.addEventListener('submit', function (e) {
         e.preventDefault();
-        if (f.salje || stanjeForme(d.id) !== 'aktivna') return;
-        greskaSlanja.hidden = true;
+        if (stanjeForme(d.id) !== 'aktivna') return;
         const vidioPrijedlog = vidljiviPrijedlog();
         const brojDobar = provjeriBroj(true);
         const emailDobar = provjeriEmail(true);
@@ -1237,63 +1610,79 @@
           prijedlog.focus({ preventScroll: true });
           return;
         }
-
-        const chat = window.voiceflow && window.voiceflow.chat;
-        if (!chat || typeof chat.interact !== 'function') {
-          greskaSlanja.textContent = T.nemaSlanja;
-          greskaSlanja.hidden = false;
-          return;
-        }
-
-        const poruka = zamijeni(T.poruka, { broj: f.broj, email: pe.unos.value });
-        const korijenFokusa = korijen.getRootNode ? korijen.getRootNode() : document;
-        const imaFokus = !!(korijenFokusa.activeElement && korijen.contains(korijenFokusa.activeElement));
-        const prije = brojOdgovora();
-        f.salje = true;
-        f.poslano = true;
-        zapamtiPoslanu(d.id);
-        postaviStanje(korijen, 'poslana', true);
-        // fokus ide na sklopljeni redak (tipkovnica na mobitelu se zatvori)
-        if (imaFokus) redak.focus({ preventScroll: true });
-
-        Promise.resolve()
-          .then(function () { return chat.interact({ type: 'text', payload: poruka }); })
-          .catch(function (greska) {
-            console.warn('[Martimex] Provjera narudžbe: poruka iz forme nije poslana', greska && greska.message);
-            if (f.poslano && brojOdgovora() === prije) vratiFormu(T.nijePoslano);
-          });
-        // Voiceflow poruku odmah prikaže kao kupčevu; ako se ni nakon 1,5 s
-        // nije pojavila (npr. razgovor je završen), forma se vrati
-        setTimeout(function () {
-          if (!f.poslano || !korijen.isConnected) return;
-          if (prije > 0 && brojOdgovora() === prije) {
-            console.warn('[Martimex] Provjera narudžbe: poruka iz forme se nije pojavila u chatu');
-            vratiFormu(T.nijePoslano);
-          }
-        }, 1500);
+        posalji(d.id);
       });
 
-      // prijedlog za e-mail koji je Marti već upisala
-      if (f.email && !f.poslano) {
+      // ── promjene izvana (provjera i odgovor na nju) ──
+      function napomena(t) {
+        napTekst.textContent = '';
+        if (t) dodajTekst(napTekst, t, ispravanBroj(f.broj) ? zamijeni(T.predmetUpita, { broj: f.broj }) : '');
+        nap.hidden = !t;
+      }
+      function upisi() {
+        pb.unos.value = f.broj;
+        pe.unos.value = f.email;
+        skloniGresku(pb);
+        skloniGresku(pe);
         const upisan = cistiEmail(f.email);
-        pokaziPrijedlog(prijedlogEmaila(upisan), upisan);
+        pokaziPrijedlog(upisan ? prijedlogEmaila(upisan) : '', upisan);
+      }
+      function kartica(p) {
+        if (rezultat) rezultat.remove();
+        rezultat = izgradiKarticu(p);
+        rezultat.classList.add('mx-n-rezultat');
+        rezultat.tabIndex = -1;
+        korijen.insertBefore(rezultat, najava);
+        korijen.setAttribute('role', 'group');
+        korijen.setAttribute('aria-label', p.broj ? zamijeni(T.oznakaKartice, { broj: p.broj }) : T.nadnaslov);
+      }
+      function stanje(glatko, nakon, naPocetku) {
+        const s = stanjeForme(d.id);
+        redakStanje.textContent = s === 'provjera' ? T.provjerava : '';
+        postaviStanje(korijen, s, glatko, nakon, naPocetku);
+      }
+      function imaFokus() {
+        const k = korijenChata(korijen);
+        return !!(k.activeElement && korijen.contains(k.activeElement));
+      }
+      // fokus: redak (dok traje provjera), kartica ili napomena (bez nje forma)
+      function fokus(sto) {
+        const cilj = sto === 'redak' ? redak : sto === 'kartica' ? rezultat : (nap.hidden ? forma : nap);
+        if (cilj) cilj.focus({ preventScroll: true });
+      }
+      function najavi(t) {
+        najava.textContent = '';
+        if (t) setTimeout(function () { najava.textContent = t; }, 80);
       }
 
+      upisi();
+      napomena(f.napomena);
+      if (f.kartica) kartica(f.kartica);
       zapis.korijen = korijen;
+      zapis.ui = { korijen: korijen, napomena: napomena, upisi: upisi, kartica: kartica, stanje: stanje, imaFokus: imaFokus, fokus: fokus, najavi: najavi };
       zapis.nastao = Date.now();
-      postaviStanje(korijen, stanjeForme(d.id), false);
+      stanje(false);
       return korijen;
     }
 
     function forma(trace, element) {
       const d = podaciForme(trace);
+      const f = FORME[d.id];
       const zapis = prijavi(d.id, 'forma');
       const postoji = postojeci(element, d.id);
       if (postoji) {
-        zapis.korijen = postoji;
-        postaviStanje(postoji, stanjeForme(d.id), false);
+        if (zapis.korijen === postoji && zapis.ui) zapis.ui.stanje(false);
+        else postaviStanje(postoji, stanjeForme(d.id), false);
         return BEZ_CISCENJA;
       }
+      // ista forma vraćena iz Voiceflowa (narudžba nije pronađena…):
+      // odgovor na njezinu provjeru, pokaže se u njezinu oblačiću
+      if (f && trace !== f.izvorni && zapis.korijen && zapis.korijen.isConnected) {
+        return upij(trace, element, d.id, function () { vratiSNapomenom(d.id, d); });
+      }
+      // nova forma, ili ista iscrtana iznova (npr. nakon ponovnog učitavanja)
+      if (f) f.izvorni = trace;
+      else FORME[d.id] = novaForma(d, trace);
       pripremi(element);
       const korijen = izgradiFormu(d, zapis);
       element.appendChild(korijen);
@@ -1337,7 +1726,9 @@
         korak: korak,
         objasnjenje: tekst(p.objasnjenje),
         datum: p.datum ? oblikujDatum(p.datum) : '',
-        stavke: stavke
+        stavke: stavke,
+        napomena: tekst(p.napomena),
+        forma: oznaka(p.forma, '')
       };
     }
 
@@ -1388,12 +1779,9 @@
       return omot;
     }
 
-    function izgradiStatus(d) {
-      const korijen = el('div', 'mx-n');
-      korijen.setAttribute('data-mx-n-id', d.id);
-      korijen.setAttribute('role', 'group');
-      korijen.setAttribute('aria-label', d.broj ? zamijeni(T.oznakaKartice, { broj: d.broj }) : T.nadnaslov);
-
+    // Kartica statusa (bijela kartica): samostalna poruka ili rezultat u
+    // oblačiću forme
+    function izgradiKarticu(d) {
       const kartica = el('div', 'mx-n-kartica');
 
       // ploča: ikona, status i traka napretka
@@ -1449,23 +1837,47 @@
         tijelo.appendChild(artikli);
       }
 
+      const predmet = d.broj ? zamijeni(T.predmetUpita, { broj: d.broj }) : '';
       if (d.objasnjenje) {
         const ob = el('div', 'mx-n-objasnjenje');
         ob.appendChild(ikona('info'));
         const t = el('p', 'mx-n-objasnjenje-tekst');
-        dodajTekst(t, d.objasnjenje, d.broj ? zamijeni(T.predmetUpita, { broj: d.broj }) : '');
+        dodajTekst(t, d.objasnjenje, predmet);
         ob.appendChild(t);
         tijelo.appendChild(ob);
       }
 
+      // napomena (npr. narudžba je u obradi dulje od 5 radnih dana)
+      if (d.napomena) {
+        const nap = el('div', 'mx-n-napomena');
+        nap.appendChild(ikona('info'));
+        const t = el('p', 'mx-n-napomena-tekst');
+        dodajTekst(t, d.napomena, predmet);
+        nap.appendChild(t);
+        tijelo.appendChild(nap);
+      }
+
       kartica.appendChild(tijelo);
-      korijen.appendChild(kartica);
+      return kartica;
+    }
+
+    function izgradiStatus(d) {
+      const korijen = el('div', 'mx-n');
+      korijen.setAttribute('data-mx-n-id', d.id);
+      korijen.setAttribute('role', 'group');
+      korijen.setAttribute('aria-label', d.broj ? zamijeni(T.oznakaKartice, { broj: d.broj }) : T.nadnaslov);
+      korijen.appendChild(izgradiKarticu(d));
       return korijen;
     }
 
     function status(trace, element) {
       const d = podaciStatusa(trace);
       if (!d) { console.warn('[Martimex] Provjera narudžbe: kartica statusa bez statusa'); return; }
+      // odgovor na provjeru iz forme: kartica se pokaže u oblačiću te forme
+      const zf = d.forma && FORME[d.forma] ? nadjiZapis(d.forma) : null;
+      if (zf && zf.korijen && zf.korijen.isConnected && !element.contains(zf.korijen)) {
+        return upij(trace, element, d.forma, function () { pokaziKarticu(d.forma, d); });
+      }
       const zapis = prijavi(d.id, 'status');
       const postoji = postojeci(element, d.id);
       if (postoji) { zapis.korijen = postoji; uskladiForme(); return BEZ_CISCENJA; }
