@@ -71,10 +71,21 @@ Kartice crta `kartica-artikla.js` iz Voiceflowove poruke `ext_product_card`, koj
 
 Kad kupac želi provjeriti narudžbu (gumb „Provjeri status narudžbe” ili pitanje u razgovoru), Marti pokaže formu s dva polja: broj narudžbe i e-mail adresa. Za ispravne podatke stiže kartica sa statusom narudžbe, u istom izgledu kao kartice artikala. Oboje crta `provjera-narudzbe.js` iz dviju Voiceflowovih poruka:
 
-- `ext_order_form` (Voiceflow funkcija „Forma narudžbe”): forma. Može stići s već upisanim brojem ili e-mailom i s napomenom na vrhu, npr. kad narudžba nije pronađena. Forma provjeri oba polja i za česte tipfelere u domeni ponudi ispravak („Jeste li mislili …@gmail.com?”). Gumb „Provjeri status” u kupčevo ime pošalje Marti poruku „Broj narudžbe: 58126, e-mail: ime.prezime@gmail.com” i sklopi formu.
-- `ext_order_status` (Voiceflow funkcija „Provjera narudžbe”, koja pita webshop za status): kartica s nazivom statusa, trakom napretka (Zaprimljena · U obradi · Predana kuriru), datumom narudžbe, naručenim artiklima i objašnjenjem statusa.
+- `ext_order_form` (Voiceflow funkcija „Forma narudžbe”): forma. Može stići s već upisanim brojem ili e-mailom i s napomenom na vrhu, npr. kad narudžba nije pronađena. Forma provjeri oba polja i za česte tipfelere u domeni ponudi ispravak („Jeste li mislili …@gmail.com?”). Svaka forma ima svoju oznaku (`id`).
+- `ext_order_status` (Voiceflow funkcija „Provjera narudžbe”, koja pita webshop za status): kartica s nazivom statusa, trakom napretka (Zaprimljena · U obradi · Predana kuriru), datumom narudžbe, naručenim artiklima i objašnjenjem statusa. Kad je narudžba u obradi dulje od 5 radnih dana, kartica u ružičastom okviru savjetuje upit na webshop@martimex.hr (polje `napomena`).
 
-Tekstovi napomena i objašnjenja statusa su u Voiceflow funkcijama, pa se mijenjaju u Voiceflowu, bez promjene modula. Tekstovi forme i kartice (oznake, greške, nazivi koraka) su na vrhu `provjera-narudzbe.js`, u `MX_POSTAVKE`. Oblik poruke iz forme prepoznaje playbook „Status narudžbe”, pa se mijenja samo zajedno s njim.
+Provjera iz forme događa se u jednom oblačiću, bez novih poruka u chatu:
+
+1. „Provjeri status” ne piše poruku u kupčevo ime. Forma se sklopi u redak „Provjera narudžbe” s tri perlice koje se valovito dižu i spuštaju, a Voiceflowu se pošalje event `marti_provjera_narudzbe`. Podaci moraju biti unutar `payload.event` (`name`, `broj`, `email`, `forma` = oznaka forme, `pokusaj`), jer polja izvan njega Voiceflow ne prenosi.
+2. Event (u Voiceflowu „Provjera narudžbe iz forme”) pokreće istoimeni tijek. Tijek provjeri narudžbu i odgovori za istu formu (polje `forma`):
+   - narudžba je pronađena → isti oblačić se raširi u karticu sa statusom;
+   - narudžba nije pronađena ili podaci nisu ispravni → oblačić se vrati u formu s napomenom, a upisani podaci ostaju; od drugog neuspjeha napomena upućuje na webshop@martimex.hr;
+   - webshop ne odgovara → forma s napomenom da se status trenutno ne može provjeriti.
+3. Kad odgovor ne stigne za 25 s ili je razgovor završen, forma se vrati s napomenom. Nakon ponovnog učitavanja stranice oblačić je odmah u konačnom stanju, bez animacije.
+
+Kad kupac broj i e-mail napiše u poruci, narudžbu provjerava playbook „Status narudžbe”, a kartica stiže kao nova poruka. Na daljnja pitanja o narudžbi Marti odgovara iz sažetka zadnje provjerene narudžbe (varijabla `marti_narudzba`), bez nove provjere.
+
+Tekstovi napomena i objašnjenja statusa su u Voiceflow funkcijama, pa se mijenjaju u Voiceflowu, bez promjene modula. Tekstovi forme i kartice (oznake, greške, nazivi koraka) su na vrhu `provjera-narudzbe.js`, u `MX_POSTAVKE`. Naziv eventa (`MX_POSTAVKE.provjera.dogadjaj`) mijenja se samo zajedno s eventom u Voiceflowu.
 
 ## Ostatak repozitorija
 
