@@ -83,7 +83,7 @@ Provjera iz forme događa se u jednom oblačiću, bez novih poruka u chatu:
    - webshop ne odgovara → forma s napomenom da se status trenutno ne može provjeriti.
 3. Kad odgovor ne stigne za 25 s ili je razgovor završen, forma se vrati s napomenom. Nakon ponovnog učitavanja stranice oblačić je odmah u konačnom stanju, bez animacije.
 
-Kad kupac broj i e-mail napiše u poruci, narudžbu provjerava playbook „Status narudžbe”, a kartica stiže kao nova poruka. Na daljnja pitanja o narudžbi Marti odgovara iz sažetka zadnje provjerene narudžbe (varijabla `marti_narudzba`), bez nove provjere.
+Kad kupac broj i e-mail napiše u poruci, narudžbu provjerava playbook „Status narudžbe”, a kartica stiže kao nova poruka. Na daljnja pitanja o narudžbi provjerenoj istog dana Marti odgovara iz sažetka zadnje provjere (varijabla `marti_narudzba`, s datumom i vremenom provjere), bez nove provjere. Narudžbu provjerenu prijašnjeg dana provjerava ponovno, a novi razgovor počinje bez sažetka.
 
 Tekstovi napomena i objašnjenja statusa su u Voiceflow funkcijama, pa se mijenjaju u Voiceflowu, bez promjene modula. Tekstovi forme i kartice (oznake, greške, nazivi koraka) su na vrhu `provjera-narudzbe.js`, u `MX_POSTAVKE`. Naziv eventa (`MX_POSTAVKE.provjera.dogadjaj`) mijenja se samo zajedno s eventom u Voiceflowu.
 
