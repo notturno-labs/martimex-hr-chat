@@ -215,7 +215,7 @@
         flex-direction: column;
         width: 100%;
         min-width: 0;
-        padding: 6px 0 14px;          /* mjesto za sjenu kartice */
+        padding: 6px 0 14px;          /* mjesto za sjenu kartice (donjih 14 px i u --mx-chat-ispod-oblacica niže) */
         color: var(--mx-n-tinta);
         font-family: var(--mx-n-font);
         font-size: 13px;
@@ -230,6 +230,10 @@
         -moz-osx-font-smoothing: grayscale;
       }
       .mx-n, .mx-n *, .mx-n *::before, .mx-n *::after { box-sizing: border-box; }
+      /* avatar M uz formu i karticu statusa: ispod kartice je 14 px mjesta za
+         sjenu (padding .mx-n), pa izgled chata (jedan-ekran.js) avatar digne
+         za toliko i dno avatara je u liniji s dnom kartice */
+      .vfrc-system-response:has(.mx-n) { --mx-chat-ispod-oblacica: 14px; }
       .mx-n [hidden] { display: none !important; }
       .mx-n-skriveno {
         position: absolute !important;

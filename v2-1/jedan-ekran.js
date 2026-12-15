@@ -548,8 +548,15 @@
       /* Voiceflowov uvod (veliki avatar i naslov) više ne treba: tu je pozornica */
       ${W} .vfrc-assistant-info { display: none; }
 
-      /* avatar uz Martine poruke: crni krug s natpisom M (iz Voiceflowa) */
+      /* avatar uz Martine poruke: crni krug s natpisom M (iz Voiceflowa).
+         Dno avatara je uvijek u liniji s dnom oblačića uz njega. Voiceflow
+         avatar drži 4 px iznad dna poruke; ovdje je na samom dnu. Kad je
+         ispod oblačića u poruci još prazno mjesto (kartica artikla, vrtuljak
+         s točkicama, forma i kartica narudžbe: mjesto za sjenu), modul te
+         kartice to javi u --mx-chat-ispod-oblacica, pa se avatar digne za
+         toliko i stoji točno uz dno kartice */
       ${W} .vfrc-system-response > .vfrc-avatar {
+        margin-bottom: var(--mx-chat-ispod-oblacica, 0px);
         background-color: var(--mx-j-tama);
         box-shadow: 0 0 0 1px rgba(60, 40, 30, .06), 0 6px 14px -8px rgba(30, 20, 14, .55);
       }
@@ -597,7 +604,9 @@
         animation: mx-j-pojava-desno .5s var(--mx-j-glatko) backwards;
       }
 
-      /* Marti tipka: tri tople točkice u bijeloj kartici */
+      /* Marti tipka: tri tople točkice u bijeloj kartici. Avatar je uz dno
+         oblačića (Voiceflow ga centrira), kao uz Martine poruke */
+      ${W} .vfrc-typing-indicator--container { align-items: flex-end; }
       ${TIPKA} {
         background: var(--mx-j-papir);
         border-radius: 18px 18px 18px 6px;

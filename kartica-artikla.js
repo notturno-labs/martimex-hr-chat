@@ -927,6 +927,11 @@
       .mx-lista > .mx-kartica { flex: none; }
 
       .mx-istaknuta { padding: 8px 4px 10px; }
+      /* avatar M uz kartice: ispod zadnje kartice je 10 px (padding .mx-lista
+         i .mx-istaknuta), pa izgled chata (jedan-ekran.js) avatar digne za
+         toliko i dno avatara je u liniji s dnom kartice */
+      .vfrc-system-response:has(.mx-lista),
+      .vfrc-system-response:has(.mx-istaknuta) { --mx-chat-ispod-oblacica: 10px; }
       .mx-kartica--istaknuta { max-width: 380px; }
 
       /* ── plutanje: bočica (zajedno s aurom, u omotu .mx-lebdi) se neprestano polako

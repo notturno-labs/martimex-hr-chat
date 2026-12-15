@@ -558,7 +558,7 @@
       .mx-istaknuta {
         display: flex;
         flex-direction: column;
-        padding: 6px 0 14px;          /* mjesto za sjenu kartice */
+        padding: 6px 0 14px;          /* mjesto za sjenu kartice (donjih 14 px i u --mx-chat-ispod-oblacica niže) */
       }
 
       /* ── više proizvoda: vrtuljak ──
@@ -588,7 +588,7 @@
         align-items: stretch;         /* sve kartice jednako visoke, gumbi u istoj liniji */
         overflow-x: auto;
         overflow-y: hidden;
-        padding: 6px 0 18px;          /* mjesto za sjenu kartice */
+        padding: 6px 0 18px;          /* mjesto za sjenu kartice (i u --mx-chat-ispod-oblacica niže) */
         scroll-snap-type: x mandatory;
         scroll-padding-left: 4px;
         overscroll-behavior-x: contain;
@@ -680,6 +680,20 @@
         .mx-traka { cursor: grab; }
         .mx-traka.mx-vuce { cursor: grabbing; }
         .mx-strelica:not(:disabled):hover { background: var(--mx-tinta); color: #ffffff; }
+      }
+
+      /* ── avatar M uz karticu: dno avatara u liniji s dnom kartice ──
+         Ispod kartice je u poruci još prazno mjesto, a izgled chata
+         (jedan-ekran.js) avatar digne za --mx-chat-ispod-oblacica:
+          - jedan proizvod: 14 px mjesta za sjenu (padding .mx-istaknuta)
+          - vrtuljak: 18 px mjesta za sjenu (padding .mx-traka), pa red s
+            točkicama i strelicama (margin-top −8 px, strelica 32 px, na
+            mobitelu 36 px, padding ispod 6 px): 48 px, na mobitelu 52 px
+         Kad se te mjere promijene, promijeni i ove brojeve */
+      .vfrc-system-response:has(.mx-istaknuta) { --mx-chat-ispod-oblacica: 14px; }
+      .vfrc-system-response:has(.mx-vrtuljak) { --mx-chat-ispod-oblacica: 48px; }
+      @media (pointer: coarse) {
+        .vfrc-system-response:has(.mx-vrtuljak) { --mx-chat-ispod-oblacica: 52px; }
       }
 
       /* ── kartica ── */
