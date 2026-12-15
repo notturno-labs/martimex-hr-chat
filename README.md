@@ -2,19 +2,20 @@
 
 # Marti – AI asistentica webshopa martimex.hr
 
-Marti je chat na martimex.hr. Kupcima pomaže odabrati parfem ili kozmetiku, pronaći proizvod u ponudi, provjeriti status narudžbe i bodove na Loyalty kartici te prijaviti reklamaciju, a odgovara i na pitanja o kupnji, dostavi i plaćanju. Razgovor vodi AI agent na platformi Voiceflow. U ovom repozitoriju je ono što se učitava na web stranici: izgled chata i gumba, kartice artikala, forma i kartica za provjeru narudžbe te loader koji sve to pokreće.
+Marti je chat na martimex.hr. Kupcima pomaže odabrati parfem ili kozmetiku, pronaći proizvod u ponudi, provjeriti status narudžbe i bodove na Loyalty kartici te prijaviti reklamaciju, a odgovara i na pitanja o kupnji, dostavi i plaćanju. Razgovor vodi AI agent na platformi Voiceflow. U ovom repozitoriju je ono što se učitava na web stranici: izgled chata i gumba, kartice artikala, forme i kartice za provjeru narudžbe i bodova na Loyalty kartici te loader koji sve to pokreće.
 
-**Probna stranica:** [proba-cloudflare.html](https://notturno-labs.github.io/martimex-hr-chat/proba-cloudflare.html) (chat se učitava s Cloudflarea). Dok se nova provjera narudžbe ne spoji u Main, stranica je spojena na Voiceflow okruženje „MAIN - claude radi 10/10”.
+**Probna stranica:** [proba-cloudflare.html](https://notturno-labs.github.io/martimex-hr-chat/proba-cloudflare.html) (chat se učitava s Cloudflarea). Dok se nove provjere narudžbe i bodova ne spoje u Main, stranica je spojena na Voiceflow okruženje „MAIN - claude radi 10/10”.
 
 ## Paket za objavu: mapa `v2-1/`
 
-U mapi `v2-1/` je Marti chat 2.0 (1. dio): samo datoteke koje chat treba za rad. Sve su statične, bez builda i bez koda na serveru. Paket ima oko 600 KB, a preglednik uz sažimanje preuzme oko 350 KB.
+U mapi `v2-1/` je Marti chat 2.0 (1. dio): samo datoteke koje chat treba za rad. Sve su statične, bez builda i bez koda na serveru. Paket ima oko 700 KB, a preglednik uz sažimanje preuzme oko 370 KB.
 
 | Datoteka | Uloga |
 |---|---|
 | `loader.js` | jedina datoteka koju stranica učitava: učita Voiceflow widget i module iz svoje mape, pa pokrene chat |
 | `kartica-artikla.js` | kartice artikala koje Marti preporuči, u vodoravnom vrtuljku |
 | `provjera-narudzbe.js` | forma za provjeru narudžbe (broj narudžbe i e-mail) i kartica sa statusom narudžbe |
+| `provjera-bodova.js` | forma za provjeru bodova na Loyalty kartici (broj kartice, ime i prezime) i kartica sa stanjem bodova |
 | `gumb-chata.js` | izgled gumba koji otvara chat |
 | `jedan-ekran.js` | izgled prozora chata (zaglavlje MARTI, logotipi brendova) |
 | `cekanje-odgovora.js` | animacija dok Marti piše odgovor |
@@ -86,6 +87,25 @@ Provjera iz forme događa se u jednom oblačiću, bez novih poruka u chatu:
 Kad kupac broj i e-mail napiše u poruci, narudžbu provjerava playbook „Status narudžbe”, a kartica stiže kao nova poruka. Na daljnja pitanja o narudžbi provjerenoj istog dana Marti odgovara iz sažetka zadnje provjere (varijabla `marti_narudzba`, s datumom i vremenom provjere), bez nove provjere. Narudžbu provjerenu prijašnjeg dana provjerava ponovno, a novi razgovor počinje bez sažetka.
 
 Tekstovi napomena i objašnjenja statusa su u Voiceflow funkcijama, pa se mijenjaju u Voiceflowu, bez promjene modula. Tekstovi forme i kartice (oznake, greške, nazivi koraka) su na vrhu `provjera-narudzbe.js`, u `MX_POSTAVKE`. Naziv eventa (`MX_POSTAVKE.provjera.dogadjaj`) mijenja se samo zajedno s eventom u Voiceflowu.
+
+## Provjera bodova
+
+Provjera bodova na Loyalty kartici radi kao provjera narudžbe. Kad kupac želi provjeriti bodove (gumb „Provjeri stanje bodova” ili pitanje u razgovoru), Marti pokaže formu s tri polja: broj kartice te ime i prezime vlasnika kartice. Za ispravne podatke stiže kartica sa stanjem bodova. Oboje crta `provjera-bodova.js` iz dviju Voiceflowovih poruka:
+
+- `ext_loyalty_form` (Voiceflow funkcija „Forma bodova”): forma. Može stići s već upisanim podacima i s napomenom na vrhu, npr. kad kartica nije pronađena. Prije slanja forma provjeri polja: broj kartice smije imati samo slova i brojke, a ime i prezime moraju imati slova, bez brojki.
+- `ext_loyalty_status` (Voiceflow funkcija „Provjera bodova”, koja pita webshop za stanje bodova): kartica s tipom kartice, vlasnikom, brojem kartice i objašnjenjem. Za običnu karticu naslov je stanje bodova, a ispod je traka do Gold kartice (465 bodova). Gold i Platinum kartica bodove ne pokazuju.
+
+Provjera iz forme događa se u jednom oblačiću, kao kod narudžbe: „Provjeri bodove” ne piše poruku u kupčevo ime, forma se sklopi u redak „Provjera bodova” s perlicama, a Voiceflowu se pošalje event `marti_provjera_bodova` (podaci unutar `payload.event`: `name`, `kartica`, `ime`, `prezime`, `forma`, `pokusaj`). Event (u Voiceflowu „Provjera bodova iz forme”) pokreće istoimeni tijek:
+
+- kartica je pronađena → isti oblačić se raširi u karticu sa stanjem bodova;
+- kartica nije pronađena ili podaci nisu ispravni → oblačić se vrati u formu s napomenom, a upisani podaci ostaju; od drugog neuspjeha napomena upućuje na marketing@martimex.hr;
+- webshop ne odgovara → forma s napomenom da se stanje bodova trenutno ne može provjeriti.
+
+Kad odgovor ne stigne za 25 s ili je razgovor završen, forma se vrati s napomenom.
+
+Kad kupac broj kartice, ime i prezime napiše u poruci, bodove provjerava playbook „Loyalty”, a kartica stiže kao nova poruka. Na daljnja pitanja o kartici provjerenoj istog dana Marti odgovara iz sažetka zadnje provjere (varijabla `marti_loyalty`), bez nove provjere. Karticu provjerenu prijašnjeg dana provjerava ponovno, a novi razgovor počinje bez sažetka.
+
+Tekstovi napomena i objašnjenja su u Voiceflow funkcijama, a tekstovi forme i kartice na vrhu `provjera-bodova.js`, u `MX_POSTAVKE`. Naziv eventa (`MX_POSTAVKE.provjera.dogadjaj`) mijenja se samo zajedno s eventom u Voiceflowu.
 
 ## Ostatak repozitorija
 
