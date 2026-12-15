@@ -6,7 +6,7 @@ Marti chat je AI asistentica webshopa martimex.hr. Repozitorij se objavljuje pre
 
 ## Mapa `v2-1/` – chat 2.0, 1. dio (ide na martimex.hr)
 
-- Zaokružen paket koji učitavaju martimex.hr i probne stranice `proba-cloudflare.html` i `proba-1-dio.html`: `loader.js`, šest modula i `fonts/`. Loader module uzima iz svoje mape, ne iz korijena.
+- Zaokružen paket koji učitavaju martimex.hr i probne stranice `proba-cloudflare.html` i `proba-1-dio.html`: `loader.js`, sedam modula i `fonts/`. Loader module uzima iz svoje mape, ne iz korijena.
 - U `v2-1/` je samo ono što chat treba za rad: sve iz te mape objavljuje se na Cloudflareu. Opisi, bilješke i probne stranice ne idu u nju; opis paketa je u `README.md` u korijenu.
 - **Ne mijenjaj ništa u `v2-1/` osim kad korisnik izričito traži promjenu, objavu ili hitni popravak 1. dijela.** Razvoj i isprobavanja idu u korijen.
 - Kad se u `v2-1/` popravlja greška koja postoji i u istom modulu u korijenu, popravi je na oba mjesta.
