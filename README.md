@@ -114,8 +114,7 @@ Datoteke u korijenu ne objavljuju se na Cloudflareu. Većina je razvoj 2. dijela
 | Datoteka | Uloga |
 |---|---|
 | `proba-cloudflare.html`, `proba-1-dio.html` | probne stranice 1. dijela: chat (mapa `v2-1/`) učitavaju s Cloudflarea, odnosno s GitHub Pagesa |
-| `loader.js`, `pitaj-marti.js` i ostali moduli u korijenu | radne verzije za 2. dio |
-| `proba.html`, `martimex-stil.css` | probna kopija webshopa za 2. dio (Voiceflow projekt „V2 - Martimex - Live”) |
+| `loader.js`, `pitaj-marti.js` i ostali moduli u korijenu | radne verzije za 2. dio, koji zasad miruje |
 | `fonts/` | fontovi modula u korijenu (Jost, Cormorant Garamond) |
 | `alati/ikone-osobina.mjs` | alat za ikone osobina na karticama parfema |
 | `wrangler.jsonc`, `_headers` | objava mape `v2-1/` na Cloudflareu |
