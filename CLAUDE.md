@@ -95,7 +95,10 @@ Pravila:
 - Spajanje u Main uzima *objavljenu* verziju izvora i zamjenjuje skicu i izdanje Maina.
 - Izdanja imaju naziv i opis na hrvatskom: što je promijenjeno i koje je prethodno izdanje.
 
-**Dozvole:** svi alati Voiceflowa dozvoljeni su u `.claude/settings.json`, pa ne traže klik na „Allow”. U Voiceflowu radi bez traženja potvrde u chatu, i za brisanje, objavu i spajanje, osim objave na okruženje Main projekta „v2 - prvi dio” (`6af2ea688e4fa5522c532d4f`).
+**Dozvole:** svi alati Voiceflowa dozvoljeni su u `.claude/settings.json`, pa ne traže klik na „Allow”. U Voiceflowu radi bez traženja potvrde u chatu, i za brisanje, objavu i spajanje, osim ovoga, za što uvijek prvo traži korisnikovu potvrdu:
+
+- objava na okruženje Main projekta „v2 - prvi dio” (`6af2ea688e4fa5522c532d4f`)
+- objava na projektu „Martimex - Live” (`6a8451835f4883f6d30f40b0`), pa i spajanje u njegov Main, jer i ono mijenja verziju koju kupci koriste
 
 **Što je u radnom okruženju:**
 
