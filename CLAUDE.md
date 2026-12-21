@@ -1,27 +1,164 @@
 # Upute za rad na repozitoriju martimex-hr-chat
 
-Ukratko: Upute za rad na repozitoriju – mapa v2-1/ ide na martimex.hr, razvoj ide u korijen
+Ukratko: Što je Marti chat, kako rade njegove tri platforme (GitHub/Cloudflare, Voiceflow, n8n) i pravila za rad na repozitoriju
 
-Marti chat je AI asistentica webshopa martimex.hr. Repozitorij se objavljuje preko GitHub Pagesa (https://notturno-labs.github.io/martimex-hr-chat/), a mapa `v2-1/` i na Cloudflareu (https://martimex-hr-chat.notturno-labs.workers.dev/, postavke u `wrangler.jsonc`): svaka promjena spojena u `main` za nekoliko je minuta javno dostupna. Opis za ljude (Borealis, Martimex) je u `README.md`.
+## Projekt u nekoliko rečenica
 
-## Mapa `v2-1/` – chat 2.0, 1. dio (ide na martimex.hr)
+Marti je AI asistentica webshopa martimex.hr: preporučuje parfeme i kozmetiku, traži proizvode, provjerava narudžbe i Loyalty bodove te odgovara na pitanja o kupnji. Rade je tri platforme, a svaka ima svoj dio posla:
 
-- Zaokružen paket koji učitavaju martimex.hr i probne stranice `proba-cloudflare.html` i `proba-1-dio.html`: `loader.js`, sedam modula i `fonts/`. Loader module uzima iz svoje mape, ne iz korijena.
-- U `v2-1/` je samo ono što chat treba za rad: sve iz te mape objavljuje se na Cloudflareu. Opisi, bilješke i probne stranice ne idu u nju; opis paketa je u `README.md` u korijenu.
+| Platforma | Čemu služi | Što je tamo |
+|---|---|---|
+| **GitHub / Cloudflare** | što kupac **vidi** | ovaj repozitorij: loader, izgled chata i gumba, kartice artikala, forme |
+| **Voiceflow** | što Marti **misli i govori** | agent, upute (playbookovi), tijekovi, funkcije, baza znanja, varijable, testovi |
+| **n8n** | odakle dolaze **podaci o proizvodima** | kopija kataloga webshopa, pretraga kataloga, popisi brendova |
+
+Izvor podataka je Martimex API (`martimex.hr/wp-json/martimex/v1/…`), koji održava Borealis. Opis za ljude (Borealis, Martimex), s ugradnjom, hostingom, objavom i formama, je u `README.md`.
+
+## Stanje (provjereno 21. 12. 2026.)
+
+Ovo se mijenja: prije rada koji ovisi o stanju provjeri ga na platformi, a kad se promijeni, ispravi ovaj odjeljak.
+
+- **Na martimex.hr još radi stari chat**: običan Voiceflow widget projekta „Martimex - Live”. Chat 2.0 iz mape `v2-1/` tamo još nije ugrađen.
+- **Chat 2.0** je Voiceflow projekt „v2 - prvi dio”. Radno okruženje je **„MAIN - claude radi 10/10”** (`main-claude-radi-1010`); na njemu korisnik testira preko `proba-cloudflare.html`.
+- **Main tog projekta je zastario** (zadnje izdanje 25. 11. 2026.): nema forme za narudžbu i bodove, a pretraga, kartice i „Martimex uzivo” zovu n8n webhookove kojih više nema (`marti-katalog-kandidati`, `marti-kartice`, `marti-martimex-uzivo` vraćaju 404). `v2-1/loader.js` spaja se na Main, pa chat 2.0 može na martimex.hr tek nakon spajanja radnog okruženja u Main.
+
+## Put jedne poruke
+
+1. Stranica učita `v2-1/loader.js`. On učita Voiceflow widget i module iz svoje mape te pokrene chat.
+2. Kupac otvori chat. Voiceflow pokrene početni tijek „Root copy”: dohvati popise brendova iz n8n-a, pozdravi i pokaže gumbe.
+3. Kupac nešto napiše. Glavni agent odgovori sam (baza znanja) ili pošalje razgovor u playbook.
+4. Playbook zove alate: katalog u n8n-u, a narudžbe, bodove i poslovnice izravno u Martimex API-ju.
+5. Funkcija pošalje widgetu *custom trace* (npr. `ext_product_card`), a modul iz `v2-1/` ga nacrta kao karticu ili formu.
+6. Forma šalje podatke natrag kao Voiceflow *event*; on pokrene zaseban tijek koji vrati rezultat u isti oblačić.
+
+## GitHub i Cloudflare
+
+Repozitorij je **javan** i sve spojeno u `main` za nekoliko je minuta javno dostupno, pa i ova datoteka. U njega ne idu ključevi, lozinke ni podaci kupaca.
+
+| Objava | Što objavljuje |
+|---|---|
+| GitHub Pages: https://notturno-labs.github.io/martimex-hr-chat/ | cijeli repozitorij |
+| Cloudflare Worker: https://martimex-hr-chat.notturno-labs.workers.dev/ | samo sadržaj mape `v2-1/` i `_headers` (postavke u `wrangler.jsonc`); loader je na `/loader.js` |
+
+### Mapa `v2-1/` – chat 2.0, 1. dio (paket za martimex.hr)
+
+Moduli redom kojim ih loader izvršava:
+
+| Datoteka | Uloga |
+|---|---|
+| `loader.js` | jedina datoteka koju stranica učitava; popis modula je u `MODULI`, a Voiceflow projekt i okruženje u `VOICEFLOW`. `window.MartimexVoiceflow` na stranici mijenja te postavke. S `data-kolacici="ceka"` čeka pristanak na kolačiće. Ako je na stranici već drugi Voiceflow chat, ne učita ništa |
+| `kartica-artikla.js` | kartice artikala; učitava i fontove za ostale module |
+| `provjera-narudzbe.js` | forma i kartica za status narudžbe |
+| `provjera-bodova.js` | forma i kartica za Loyalty bodove |
+| `gumb-chata.js` | gumb koji otvara chat |
+| `cekanje-odgovora.js` | animacija dok Marti piše |
+| `jedan-ekran.js` | izgled prozora chata; isključuje autostart, pa razgovor počinje tek kad kupac otvori chat |
+| `pozdrav-bez-tipkanja.js` | pozdrav bez tipkanja |
+
+Moduli dodaju stilove u shadow DOM elementa `#voiceflow-chat` i oslanjaju se na klase `.vfrc-*`, pa ih promjena Voiceflowova widgeta može pokvariti.
+
+Pravila:
+
 - **Ne mijenjaj ništa u `v2-1/` osim kad korisnik izričito traži promjenu, objavu ili hitni popravak 1. dijela.** Razvoj i isprobavanja idu u korijen.
+- U `v2-1/` je samo ono što chat treba za rad, jer se sve iz te mape objavljuje na Cloudflareu. Opisi, bilješke i probne stranice ne idu u nju; opis paketa je u `README.md`.
 - Kad se u `v2-1/` popravlja greška koja postoji i u istom modulu u korijenu, popravi je na oba mjesta.
 - `v2-1/loader.js` spaja se na Voiceflow projekt „v2 - prvi dio” (`6af2ea688e4fa5522c532d4f`), uvijek na okruženje Main.
-- Otvaranje chata pokreće pravi razgovor na Mainu (vidi se u transkriptima i ide u n8n). Widget razgovara preko WebSocketa, pa automatski test u pregledniku mora lažirati i WebSocket prema `general-runtime.voiceflow.com` (Playwright `routeWebSocket`), ne samo HTTP zahtjeve.
 
-## Korijen – razvoj
+### Korijen – razvoj 2. dijela
 
-- Moduli u korijenu su radne verzije; na njima se radi 2. dio (`pitaj-marti.js`, gumb „Pitaj Marti” na stranici artikla i na stranici Kontakt).
-- `proba.html` (s `martimex-stil.css` i `loader.js`) je probna kopija webshopa za 2. dio, spojena na Voiceflow projekt „V2 - Martimex - Live”.
-- `proba-cloudflare.html` je probna stranica 1. dijela: chat (mapa `v2-1/`) učitava s Cloudflarea. Na njoj korisnik testira, pa je ne mijenjaj i ne briši bez dogovora. Dok se Voiceflow okruženje „MAIN - claude radi 10/10” (`main-claude-radi-1010`) ne spoji u Main, stranica se preko `window.MartimexVoiceflow` spaja na njegovu objavljenu verziju; nakon spajanja taj se blok briše.
-- `proba-1-dio.html` je ista probna stranica, ali `v2-1/loader.js` učitava s GitHub Pagesa.
+- Ovdje se radi 2. dio: `pitaj-marti.js`, gumb „Pitaj Marti” na stranici artikla i na stranici Kontakt.
+- Moduli u korijenu su radne verzije i **nisu isti** kao u `v2-1/`: `kartica-artikla.js` je sasvim druga, starija verzija, `jedan-ekran.js` se malo razlikuje, a modula za narudžbu i bodove nema. Ni `loader.js` ne radi isto: ne učitava widget, nego postavke preda stranici.
+- `alati/ikone-osobina.mjs` upisuje ikone osobina u `v2-1/kartica-artikla.js`; upute su na početku datoteke. Popis emojija koji alat ispiše danas ide u opis ulaza alata Prikazi kartice (vidi Veze između platformi), ne u odjeljak playbooka kako piše u datoteci.
+
+### Probne stranice
+
+| Stranica | Chat učitava | Voiceflow |
+|---|---|---|
+| `proba-cloudflare.html` | `v2-1/` s Cloudflarea | objavljena verzija okruženja `main-claude-radi-1010`, preko `window.MartimexVoiceflow` |
+| `proba-1-dio.html` | `v2-1/` s GitHub Pagesa | Main (zastario, vidi Stanje) |
+| `proba.html` (s `martimex-stil.css`) | module iz korijena; kopija webshopa za 2. dio | projekt „V2 - Martimex - Live” (`6abcf8b2128a6fc786128cca`), koji se 21. 12. 2026. nije našao među projektima računa |
+
+- Na `proba-cloudflare.html` korisnik testira: ne mijenjaj je i ne briši bez dogovora. Kad se `main-claude-radi-1010` spoji u Main, blok `window.MartimexVoiceflow` na njoj se briše.
+- Otvaranje chata pokreće pravi razgovor: vidi se u Voiceflowovim transkriptima i zove n8n. Widget razgovara preko WebSocketa, pa automatski test u pregledniku mora lažirati i WebSocket prema `general-runtime.voiceflow.com` (Playwright `routeWebSocket`), ne samo HTTP zahtjeve.
+
+## Voiceflow
+
+| Projekt | ID | Uloga |
+|---|---|---|
+| „Martimex - Live” | `6a8451835f4883f6d30f40b0` | stari chat koji **kupci danas koriste**; objava na njegov Main odmah se vidi na martimex.hr |
+| „v2 - prvi dio” | `6af2ea688e4fa5522c532d4f` | chat 2.0 |
+
+**Okruženja projekta „v2 - prvi dio”:** `main-claude-radi-1010` je radno, `main` čeka spajanje, ostala su kopije i sigurnosne verzije.
+
+- Promjena u okruženju je skica (draft). Stranice je vide tek nakon objave (Publish) tog okruženja.
+- Radno okruženje ima 100 % prometa, a Main 0 %, ali to ne vrijedi za naše stranice: loader izričito navodi `environmentID`, a on zaobilazi podjelu prometa.
+- Spajanje u Main uzima *objavljenu* verziju izvora i zamjenjuje skicu i izdanje Maina.
+- Izdanja imaju naziv i opis na hrvatskom: što je promijenjeno i koje je prethodno izdanje.
+
+**Dozvole:** svi alati Voiceflowa dozvoljeni su u `.claude/settings.json`, pa ne traže klik na „Allow”. U Voiceflowu radi bez traženja potvrde u chatu, i za brisanje, objavu i spajanje, osim objave na okruženje Main projekta „v2 - prvi dio” (`6af2ea688e4fa5522c532d4f`).
+
+**Što je u radnom okruženju:**
+
+- **Glavni agent** usmjerava razgovor: globalni prompt i upute vrijede za sve playbookove.
+- **Playbookovi:** Preporuka - Parfemi, Preporuka - Ostalo, Tražilica, Status narudžbe, Loyalty, Reklamacija, Akcije, User Acc problem.
+- **Tijekovi:** „Root copy” (otvaranje chata), „Provjera narudžbe iz forme” i „Provjera bodova iz forme” (pokreću ih samo eventi iz formi).
+- **Funkcije:** Uvod kartica, Prikazi kartice, Pitanje s gumbima, Gumbi, Forma narudžbe, Provjera narudžbe, Forma bodova, Provjera bodova, Poslovnice, Martimex informacije.
+- **API alati prema n8n-u:** Tražilica - NOVO, Preporuka - Parfemi - NOVO, Preporuka - Ostalo - NOVO, Brendovi.
+- **Opisi alata i njihovih ulaza su dio uputa** koje model čita (npr. kako napisati uvod, osobine i završnu rečenicu). Kad mijenjaš ponašanje, provjeri i upute playbooka i opise njegovih alata.
+- **Baza znanja:** informativne stranice webshopa, mapa „Martimex stranice (API)”.
+- **Testovi:** Smoke 1–9, Puni 01–20, Parfemi 01–07.
+- **Tajne varijable:** `Borealis_API` (Martimex API) i `MARTIMEX_UZIVO_KEY` (n8n webhookovi). Ključ nikad ne upisuj izravno u alat, funkciju ili workflow.
+
+## n8n
+
+Izmjena workflowa vrijedi tek nakon objave (Publish) u n8n-u.
+
+**Chat 2.0, aktivno:**
+
+| Workflow | ID | Uloga |
+|---|---|---|
+| KATALOG - v2 - Update - OVO JE FINAL | `HlmodsghJZq7PCLH` | u 00:02 i 12:00 puni tablicu „Martimex Katalog v2” iz Martimex API-ja |
+| Marti – Katalog pretraga | `Cc5xl4fbNukG460Y` | webhookovi `marti-katalog-pretraga` (pretraga za Martine alate) i `marti-katalog-pretraga-kartice` (podaci za kartice); čita tu tablicu |
+| Marti – Brendovi | `F3M6hCxyolcghNWM` | webhook `marti-brendovi`, zove se pri otvaranju chata; brendovi koji se prodaju samo u parfumerijama upisuju se u node „Brendovi samo u parfumerijama” |
+
+- Tablica chata 2.0 je „Martimex Katalog v2 (OVAJ VU KORISTITI SAMO)” (`O7MvjYlAU4QPsKFl`). Cijene i zalihe u chatu svježe su koliko i zadnje punjenje.
+- Neaktivno: „Katalog v2 - PROVJERA (RUČNO)” (ručna provjera, ne mijenja tablicu) i „Marti – Stranice u bazi znanja” (osvježavala bi bazu znanja; dok nije objavljena, baza se ne osvježava sama).
+
+**Stari chat, aktivno – o njemu ovise kupci na martimex.hr:** „PREPORKA - TRAZILICA” (`ihQWDzfxPg9xAgDK`), „Katalog - Update - ORIGINAL” (`NRqLN4qLCoB6eHg3`), „ERROR Workflow - Katalog” (`DvtGNWwCGnEKb5AO`), „Ticket Sustav” (`NqODNBdjHu16qTur`) i tablica „KATALOG (Nece trebati u V2)” (`mrRRmxqe0z9RPhFj`).
+
+**Zajedničko:** „ERROR Workflow” (`NVD8dxYxxQNTKjrC`) javlja greške.
+
+## Veze između platformi
+
+Ova se imena moraju podudarati na obje strane. Tko mijenja jednu stranu, mijenja i drugu.
+
+| Veza | Jedna strana | Druga strana |
+|---|---|---|
+| `ext_product_card` | Voiceflow funkcija Prikazi kartice | `kartica-artikla.js` |
+| `ext_order_form`, `ext_order_status` | Forma narudžbe, Provjera narudžbe | `provjera-narudzbe.js` |
+| `ext_loyalty_form`, `ext_loyalty_status` | Forma bodova, Provjera bodova | `provjera-bodova.js` |
+| event `marti_provjera_narudzbe` | `provjera-narudzbe.js` (podaci u `payload.event`) | tijek „Provjera narudžbe iz forme” |
+| event `marti_provjera_bodova` | `provjera-bodova.js` (podaci u `payload.event`) | tijek „Provjera bodova iz forme” |
+| webhook `marti-katalog-pretraga` | tri API alata „… - NOVO” | n8n „Marti – Katalog pretraga” |
+| webhook `marti-katalog-pretraga-kartice` | funkcija Prikazi kartice | n8n „Marti – Katalog pretraga” |
+| webhook `marti-brendovi` | API alat Brendovi → varijable `marti_brendovi_*` | n8n „Marti – Brendovi” |
+| paleta emojija | opis ulaza s artiklima alata Prikazi kartice u playbooku Preporuka - Parfemi | ikone u `kartica-artikla.js` (slaže ih `alati/ikone-osobina.mjs`) |
+
+## Gdje se što mijenja
+
+| Želim promijeniti | Mjesto |
+|---|---|
+| što Marti govori, pita ili preporučuje | Voiceflow: upute playbooka i opisi njegovih alata |
+| pravila koja vrijede svugdje, usmjeravanje | Voiceflow: globalni prompt i upute glavnog agenta |
+| pozdrav i početne gumbe | Voiceflow: tijek „Root copy” |
+| izgled kartica, formi, prozora ili gumba chata | GitHub: modul u `v2-1/` (uz pravilo gore) |
+| koji se podatak vidi na kartici | Voiceflow funkcija Prikazi kartice, pa modul koji ga crta |
+| rezultate pretrage, filtre, zalihe | n8n: „Marti – Katalog pretraga” |
+| podatke koji nedostaju u katalogu | n8n: „KATALOG - v2 - Update - OVO JE FINAL”, a ako ih nema ni u API-ju, Borealis |
+| brendove koji se prodaju samo u parfumerijama | n8n: „Marti – Brendovi” |
+| projekt ili okruženje na koje se chat spaja | `VOICEFLOW` u `v2-1/loader.js`, za jednu stranicu `window.MartimexVoiceflow` |
 
 ## Navike
 
 - Komentari, poruke u konzoli i opisi commitova su na hrvatskom.
 - Svaka datoteka na početku ima kratak opis koji počinje s „Ukratko:” (u HTML-u je to komentar u `<head>`, u Markdownu komentar `<!-- Ukratko: … -->` na vrhu; JSON koji ne smije imati komentare, poput `.claude/settings.json`, nema ga, nego je opis samo u poruci commita). Nova datoteka dodaje se zasebnim commitom kojemu je poruka taj opis, pa ga GitHub pokazuje uz ime datoteke.
-- Svi alati Voiceflowa dozvoljeni su u `.claude/settings.json`, pa ne traže klik na „Allow”. U Voiceflowu radi bez traženja potvrde u chatu, i za brisanje, objavu i spajanje, osim objave na okruženje Main projekta „v2 - prvi dio” (`6af2ea688e4fa5522c532d4f`).
