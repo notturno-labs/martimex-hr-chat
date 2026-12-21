@@ -69,8 +69,7 @@
   //  "autostart", pa se razgovor pokrene tek otvaranjem chata (modul tada
   //  pritisne Voiceflowov skriveni gumb za početak).
   //  Ako modul zakaže, chat radi kao Voiceflowov.
-  //  Gdje radi: učitava ga loader.js, pa vrijedi na martimex.hr i na
-  //  testnoj stranici proba.html.
+  //  Gdje radi: na svakoj stranici koja ga učita preko loader.js.
   // ═════════════════════════════════════════════════════════════════════
 
   if (window.__mxJedanEkran) return;   // zaštita ako se modul učita dvaput

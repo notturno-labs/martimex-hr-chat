@@ -12,7 +12,7 @@
   // Redak koji počinje s # se preskače (tako privremeno isključiš modul).
   // jedan-ekran.js je izgled "Jedan ekran": chat bez početnog ekrana, s crnom
   // trakom MARTI, pozornicom s logotipima brendova i Martinim pozdravom s
-  // ikonama na gumbima (vidi proba.html). Da se vide i perlice iz
+  // ikonama na gumbima. Da se vide i perlice iz
   // cekanje-odgovora.js, u Voiceflowu projekta s webshopa za prikaz
   // čekanja odgovora odabere se "dots" (pa Publish).
   // pozdrav-bez-tipkanja.js: Martin pozdrav s gumbima stigne bez točkica i

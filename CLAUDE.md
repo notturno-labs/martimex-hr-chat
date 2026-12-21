@@ -66,7 +66,9 @@ Pravila:
 
 ### Korijen – razvoj 2. dijela
 
-- Ovdje se radi 2. dio: `pitaj-marti.js`, gumb „Pitaj Marti” na stranici artikla i na stranici Kontakt.
+- Ovdje je 2. dio: `pitaj-marti.js`, gumb „Pitaj Marti” na stranici artikla i na stranici Kontakt. **Zasad miruje**; kasnije će se spojiti na neku drugu HTML stranicu. Tada treba:
+  - nova probna stranica. Prijašnja (`proba.html` s `martimex-stil.css`, kopija webshopa) obrisana je 21. 12. 2026. i ostala je u povijesti: `git show 4205d5d:proba.html`. U njoj je i kod stranice koji koristi `loader.js` iz korijena (`window.__martimexGitHub`).
+  - Voiceflow tijek „Pitaj Marti” i event `pitaj_marti`, složeni iznova: bili su u projektu „V2 - Martimex - Live”, koji više ne postoji. Što gumb šalje, piše na početku `pitaj-marti.js`.
 - Moduli u korijenu su radne verzije i **nisu isti** kao u `v2-1/`: `kartica-artikla.js` je sasvim druga, starija verzija, `jedan-ekran.js` se malo razlikuje, a modula za narudžbu i bodove nema. Ni `loader.js` ne radi isto: ne učitava widget, nego postavke preda stranici.
 - `alati/ikone-osobina.mjs` upisuje ikone osobina u `v2-1/kartica-artikla.js`; upute su na početku datoteke. Popis emojija koji alat ispiše danas ide u opis ulaza alata Prikazi kartice (vidi Veze između platformi), ne u odjeljak playbooka kako piše u datoteci.
 
@@ -76,7 +78,6 @@ Pravila:
 |---|---|---|
 | `proba-cloudflare.html` | `v2-1/` s Cloudflarea | objavljena verzija okruženja `main-claude-radi-1010`, preko `window.MartimexVoiceflow` |
 | `proba-1-dio.html` | `v2-1/` s GitHub Pagesa | Main (zastario, vidi Stanje) |
-| `proba.html` (s `martimex-stil.css`) | module iz korijena; kopija webshopa za 2. dio | projekt „V2 - Martimex - Live” (`6abcf8b2128a6fc786128cca`), koji se 21. 12. 2026. nije našao među projektima računa |
 
 - Na `proba-cloudflare.html` korisnik testira: ne mijenjaj je i ne briši bez dogovora. Kad se `main-claude-radi-1010` spoji u Main, blok `window.MartimexVoiceflow` na njoj se briše.
 - Otvaranje chata pokreće pravi razgovor: vidi se u Voiceflowovim transkriptima i zove n8n. Widget razgovara preko WebSocketa, pa automatski test u pregledniku mora lažirati i WebSocket prema `general-runtime.voiceflow.com` (Playwright `routeWebSocket`), ne samo HTTP zahtjeve.
