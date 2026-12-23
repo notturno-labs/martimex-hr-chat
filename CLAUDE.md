@@ -20,13 +20,13 @@ Ovo se mijenja: prije rada koji ovisi o stanju provjeri ga na platformi, a kad s
 
 - **Na martimex.hr još radi stari chat**: običan Voiceflow widget projekta „Martimex - Live”. Chat 2.0 iz mape `v2-1/` tamo još nije ugrađen.
 - **Chat 2.0** je Voiceflow projekt „v2 - prvi dio”. Radno okruženje je **„MAIN - claude radi 10/10”** (`main-claude-radi-1010`); na njemu korisnik testira preko `proba-cloudflare.html`.
-- **Od 23. 12. 2026. testira se na okruženju „Cloudflare test”** (`cloudflare-test`, kopija radnog okruženja; ima 100 % prometa). Ondje pretragu kataloga, podatke za kartice i popise brendova umjesto n8n-a daje Cloudflare Worker „marti-katalog” (kod je u zasebnom privatnom repozitoriju), a tri činjenice s emojijima na kartici parfema slaže Worker, ne Marti. Playbookovi se ondje uređuju jedan po jedan; prva je uređena Preporuka - Parfemi. `main-claude-radi-1010` i dalje radi preko n8n-a.
+- **Od 23. 12. 2026. testira se na okruženju „Cloudflare test”** (`cloudflare-test`, kopija radnog okruženja; ima 100 % prometa). Ondje pretragu kataloga, podatke za kartice i popise brendova umjesto n8n-a daje Cloudflare Worker „marti-katalog” (kod je u zasebnom privatnom repozitoriju), a tri činjenice s emojijima na kartici parfema slaže Worker, ne Marti. Popisi brendova iz webshopa slažu se ondje sami pri svakom osvježavanju kataloga (00:07 i 12:05), a popis „samo u parfumerijama” uređuje se na Workerovoj stranici s tablicom (gumb „Popisi brendova”), ne u n8n-u. Playbookovi se ondje uređuju jedan po jedan; prva je uređena Preporuka - Parfemi. `main-claude-radi-1010` i dalje radi preko n8n-a.
 - **Main tog projekta je zastario** (zadnje izdanje 25. 11. 2026.): nema forme za narudžbu i bodove, a pretraga, kartice i „Martimex uzivo” zovu n8n webhookove kojih više nema (`marti-katalog-kandidati`, `marti-kartice`, `marti-martimex-uzivo` vraćaju 404). `v2-1/loader.js` spaja se na Main, pa chat 2.0 može na martimex.hr tek nakon spajanja radnog okruženja u Main.
 
 ## Put jedne poruke
 
 1. Stranica učita `v2-1/loader.js`. On učita Voiceflow widget i module iz svoje mape te pokrene chat.
-2. Kupac otvori chat. Voiceflow pokrene početni tijek „Root copy”: dohvati popise brendova iz n8n-a, pozdravi i pokaže gumbe.
+2. Kupac otvori chat. Voiceflow pokrene početni tijek „Root copy”: obriše podatke iz prijašnjeg razgovora, dohvati popise brendova (iz n8n-a, a na `cloudflare-test` iz Workera), pozdravi i pokaže gumbe.
 3. Kupac nešto napiše. Glavni agent odgovori sam (baza znanja) ili pošalje razgovor u playbook.
 4. Playbook zove alate: katalog u n8n-u, a narudžbe, bodove i poslovnice izravno u Martimex API-ju.
 5. Funkcija pošalje widgetu *custom trace* (npr. `ext_product_card`), a modul iz `v2-1/` ga nacrta kao karticu ili formu.
@@ -106,7 +106,7 @@ Pravila:
 
 - **Glavni agent** usmjerava razgovor: globalni prompt i upute vrijede za sve playbookove.
 - **Playbookovi:** Preporuka - Parfemi, Preporuka - Ostalo, Tražilica, Status narudžbe, Loyalty, Reklamacija, Akcije, User Acc problem.
-- **Tijekovi:** „Root copy” (otvaranje chata), „Provjera narudžbe iz forme” i „Provjera bodova iz forme” (pokreću ih samo eventi iz formi).
+- **Tijekovi:** „Root copy” (otvaranje chata), „Provjera narudžbe iz forme” i „Provjera bodova iz forme” (pokreću ih samo eventi iz formi). Voiceflow vrijednosti varijabli pamti i u idućem razgovoru istog kupca, pa „Root copy” prvo briše one koje vrijede samo za jedan razgovor; nova takva varijabla dodaje se u njegov prvi korak (Code).
 - **Funkcije:** Uvod kartica, Prikazi kartice, Pitanje s gumbima, Gumbi, Forma narudžbe, Provjera narudžbe, Forma bodova, Provjera bodova, Poslovnice, Martimex informacije.
 - **API alati prema n8n-u:** Tražilica - NOVO, Preporuka - Parfemi - NOVO, Preporuka - Ostalo - NOVO, Brendovi.
 - **Opisi alata i njihovih ulaza su dio uputa** koje model čita (npr. kako napisati uvod, osobine i završnu rečenicu). Kad mijenjaš ponašanje, provjeri i upute playbooka i opise njegovih alata.
@@ -149,6 +149,8 @@ Ova se imena moraju podudarati na obje strane. Tko mijenja jednu stranu, mijenja
 | webhook `marti-brendovi` | API alat Brendovi → varijable `marti_brendovi_*` | n8n „Marti – Brendovi” |
 | paleta emojija | opis ulaza s artiklima alata Prikazi kartice u playbooku Preporuka - Parfemi | ikone u `kartica-artikla.js` (slaže ih `alati/ikone-osobina.mjs`) |
 
+U okruženju `cloudflare-test` umjesto triju n8n webhookova stoje putovi Workera „marti-katalog”: `/pretraga`, `/kartice` i `/brendovi`.
+
 ## Gdje se što mijenja
 
 | Želim promijeniti | Mjesto |
@@ -158,9 +160,9 @@ Ova se imena moraju podudarati na obje strane. Tko mijenja jednu stranu, mijenja
 | pozdrav i početne gumbe | Voiceflow: tijek „Root copy” |
 | izgled kartica, formi, prozora ili gumba chata | GitHub: modul u `v2-1/` (uz pravilo gore) |
 | koji se podatak vidi na kartici | Voiceflow funkcija Prikazi kartice, pa modul koji ga crta |
-| rezultate pretrage, filtre, zalihe | n8n: „Marti – Katalog pretraga” |
+| rezultate pretrage, filtre, zalihe | n8n: „Marti – Katalog pretraga”; za `cloudflare-test` repozitorij Workera |
 | podatke koji nedostaju u katalogu | n8n: „KATALOG - v2 - Update - OVO JE FINAL”, a ako ih nema ni u API-ju, Borealis |
-| brendove koji se prodaju samo u parfumerijama | n8n: „Marti – Brendovi” |
+| brendove koji se prodaju samo u parfumerijama | n8n: „Marti – Brendovi”; za `cloudflare-test` Workerova stranica s tablicom, gumb „Popisi brendova” |
 | projekt ili okruženje na koje se chat spaja | `VOICEFLOW` u `v2-1/loader.js`, za jednu stranicu `window.MartimexVoiceflow` |
 
 ## Navike
