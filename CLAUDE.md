@@ -20,6 +20,7 @@ Ovo se mijenja: prije rada koji ovisi o stanju provjeri ga na platformi, a kad s
 
 - **Na martimex.hr još radi stari chat**: običan Voiceflow widget projekta „Martimex - Live”. Chat 2.0 iz mape `v2-1/` tamo još nije ugrađen.
 - **Chat 2.0** je Voiceflow projekt „v2 - prvi dio”. Radno okruženje je **„MAIN - claude radi 10/10”** (`main-claude-radi-1010`); na njemu korisnik testira preko `proba-cloudflare.html`.
+- **Od 23. 12. 2026. testira se na okruženju „Cloudflare test”** (`cloudflare-test`, kopija radnog okruženja; ima 100 % prometa). Ondje pretragu kataloga, podatke za kartice i popise brendova umjesto n8n-a daje Cloudflare Worker „marti-katalog” (kod je u zasebnom privatnom repozitoriju), a tri činjenice s emojijima na kartici parfema slaže Worker, ne Marti. Playbookovi se ondje uređuju jedan po jedan; prva je uređena Preporuka - Parfemi. `main-claude-radi-1010` i dalje radi preko n8n-a.
 - **Main tog projekta je zastario** (zadnje izdanje 25. 11. 2026.): nema forme za narudžbu i bodove, a pretraga, kartice i „Martimex uzivo” zovu n8n webhookove kojih više nema (`marti-katalog-kandidati`, `marti-kartice`, `marti-martimex-uzivo` vraćaju 404). `v2-1/loader.js` spaja se na Main, pa chat 2.0 može na martimex.hr tek nakon spajanja radnog okruženja u Main.
 
 ## Put jedne poruke
@@ -92,7 +93,7 @@ Pravila:
 **Okruženja projekta „v2 - prvi dio”:** `main-claude-radi-1010` je radno, `main` čeka spajanje, ostala su kopije i sigurnosne verzije.
 
 - Promjena u okruženju je skica (draft). Stranice je vide tek nakon objave (Publish) tog okruženja.
-- Radno okruženje ima 100 % prometa, a Main 0 %, ali to ne vrijedi za naše stranice: loader izričito navodi `environmentID`, a on zaobilazi podjelu prometa.
+- 100 % prometa ima `cloudflare-test` (od 23. 12. 2026.), ali to ne vrijedi za naše stranice: loader izričito navodi `environmentID`, a on zaobilazi podjelu prometa.
 - Spajanje u Main uzima *objavljenu* verziju izvora i zamjenjuje skicu i izdanje Maina.
 - Izdanja imaju naziv i opis na hrvatskom: što je promijenjeno i koje je prethodno izdanje.
 
