@@ -21,6 +21,7 @@ Ovo se mijenja: prije rada koji ovisi o stanju provjeri ga na platformi, a kad s
 - **Na martimex.hr još radi stari chat**: običan Voiceflow widget projekta „Martimex - Live”. Chat 2.0 iz mape `v2-1/` tamo još nije ugrađen.
 - **Chat 2.0** je Voiceflow projekt „v2 - prvi dio”. Radno okruženje je **„MAIN - claude radi 10/10”** (`main-claude-radi-1010`); na njemu korisnik testira preko `proba-cloudflare.html`.
 - **Od 23. 12. 2026. testira se na okruženju „Cloudflare test”** (`cloudflare-test`, kopija radnog okruženja; ima 100 % prometa). Ondje pretragu kataloga, podatke za kartice i popise brendova umjesto n8n-a daje Cloudflare Worker „marti-katalog” (kod je u zasebnom privatnom repozitoriju), a tri činjenice na kartici slaže Worker, ne Marti. Popisi brendova iz webshopa slažu se ondje sami pri svakom osvježavanju kataloga (00:07 i 12:05), a popis „samo u parfumerijama” uređuje se na Workerovoj stranici s tablicom (gumb „Popisi brendova”), ne u n8n-u. Playbookovi se ondje uređuju jedan po jedan. Uređene su Preporuka - Parfemi (23. 12.) i Preporuka - Ostalo (24. 12., izdanje 1915914) i obje rade isto: najviše dva do tri pitanja s gumbima, uvod i pretraga u istoj poruci, tri kartice, a ispod njih presuda (što bi Marti uzela i zašto) i gumbi za nastavak. Od 24. 12. (izdanje 1916214) u obje budžet, „povoljnije”, „najjeftinije” i izbor veličine računaju cijenu koju kupac stvarno plati: akcijsku, a za veličinu koja nije na akciji cijenu s promo kodom, jer se popusti ne zbrajaju. Računa je Worker u trenutku pitanja, pa istekli kod odmah prestaje vrijediti, a novi ili promijenjeni popust stigne s idućim osvježavanjem kataloga; na stranici s tablicom to je stupac „S promo kodom”. `main-claude-radi-1010` i dalje radi preko n8n-a.
+- **Od 24. 12. 2026. tablica na okruženju „Cloudflare test” ima vlastite podatke o artiklima** (zadnje izdanje 1916691, 25. 12.). Svaki artikl ima vlastitu kategoriju i opis. Za parfeme su na internetu, za svaku varijaciju zasebno, istraženi vrsta mirisa, note, za koga je, prilike, osjećaj, trajnost i aura, i Marti o parfemu govori samo to. Opis ostalih artikala složen je iz kategorije i svojstava pročitanih s webshopa. Dvaput dnevno osvježavaju se cijene, zalihe, popusti, kodovi, pokloni te novi i obrisani artikli, a vlastiti podaci mijenjaju se samo uređivanjem datoteka Workera. Parfem koji još nije istražen ima na stranici s tablicom oznaku „Treba istražiti”.
 - **Main tog projekta je zastario** (zadnje izdanje 25. 11. 2026.): nema forme za narudžbu i bodove, a pretraga, kartice i „Martimex uzivo” zovu n8n webhookove kojih više nema (`marti-katalog-kandidati`, `marti-kartice`, `marti-martimex-uzivo` vraćaju 404). `v2-1/loader.js` spaja se na Main, pa chat 2.0 može na martimex.hr tek nakon spajanja radnog okruženja u Main.
 
 ## Put jedne poruke
@@ -149,7 +150,7 @@ Ova se imena moraju podudarati na obje strane. Tko mijenja jednu stranu, mijenja
 | webhook `marti-brendovi` | API alat Brendovi → varijable `marti_brendovi_*` | n8n „Marti – Brendovi” |
 | paleta emojija | opis ulaza s artiklima alata Prikazi kartice u playbooku Preporuka - Parfemi | ikone u `kartica-artikla.js` (slaže ih `alati/ikone-osobina.mjs`) |
 
-U okruženju `cloudflare-test` umjesto triju n8n webhookova stoje putovi Workera „marti-katalog”: `/pretraga`, `/kartice` i `/brendovi`. Činjenice na karticama ondje dolaze iz njegove datoteke `src/osobine/na-kartici.mjs`: uz parfeme su emojiji iz gornje palete, a uz ostale proizvode nazivi ikona iz `IKONE` u `kartica-artikla.js`, pa se i ti nazivi moraju podudarati.
+U okruženju `cloudflare-test` umjesto triju n8n webhookova stoje putovi Workera „marti-katalog”: `/pretraga`, `/kartice` i `/brendovi`. Činjenice na karticama ondje dolaze iz Workera. Uz parfem su to vrsta mirisa i prigoda, upisane u `src/osobine/parfemi.txt` s emojijima iz gornje palete, te trajnost i aura, koje složi `src/osobine/opis-parfema.mjs`. Uz ostale proizvode slaže ih `src/osobine/na-kartici.mjs` s nazivima ikona iz `IKONE` u `kartica-artikla.js`, pa se i ti nazivi moraju podudarati.
 
 ## Gdje se što mijenja
 
@@ -161,10 +162,13 @@ U okruženju `cloudflare-test` umjesto triju n8n webhookova stoje putovi Workera
 | izgled kartica, formi, prozora ili gumba chata | GitHub: modul u `v2-1/` (uz pravilo gore) |
 | koji se podatak vidi na kartici | Voiceflow funkcija Prikazi kartice, pa modul koji ga crta; tri činjenice za `cloudflare-test` repozitorij Workera |
 | rezultate pretrage, filtre, zalihe | n8n: „Marti – Katalog pretraga”; za `cloudflare-test` repozitorij Workera |
+| opis, prigodu, trajnost, auru i osobine parfema; kategoriju i svojstva ostalih artikala | za `cloudflare-test` repozitorij Workera: `src/osobine/parfemi.txt`, `ostalo.txt` i `kategorije.mjs`; kako se istražuje novi parfem, piše u `istrazivanje/METODA.md` |
 | kako se računa cijena s akcijom i promo kodom | za `cloudflare-test` repozitorij Workera, `src/motor/cijena.mjs`; kartica samo pokaže gotov iznos |
 | podatke koji nedostaju u katalogu | n8n: „KATALOG - v2 - Update - OVO JE FINAL”, a ako ih nema ni u API-ju, Borealis |
 | brendove koji se prodaju samo u parfumerijama | n8n: „Marti – Brendovi”; za `cloudflare-test` Workerova stranica s tablicom, gumb „Popisi brendova” |
 | projekt ili okruženje na koje se chat spaja | `VOICEFLOW` u `v2-1/loader.js`, za jednu stranicu `window.MartimexVoiceflow` |
+
+Agent „Verify” (`.claude/agents/verify.md`) neovisno provjerava podatke o artiklima i rad Marti, popiše greške i daje ocjenu od 1 do 10; sam ništa ne mijenja.
 
 ## Navike
 
